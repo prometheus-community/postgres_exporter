@@ -1,6 +1,7 @@
 ## main / (unreleased)
 
 * [FEATURE] Add `collect[]` and `exclude[]` parameters to `/metrics` and `/probe` to select collectors per scrape. Unknown names in `exclude[]` are ignored and counted in the new `pg_scrape_exclude_unknown_collectors` metric. Scrape configs that already set these parameters, which were ignored until now, start filtering. #1481
+* [FEATURE] Add `aurora_stat_system_waits` collector for Amazon Aurora PostgreSQL by @megative in https://github.com/prometheus-community/postgres_exporter/pull/1432
 * [ENHANCEMENT] Skip connecting to discovered databases when no database-scoped collector is enabled #1481
 * [BUGFIX] Report `pg_replication_lag_seconds` as 0 on a caught-up replica whose WAL receive position is behind the replay position while its WAL receiver is streaming, which happens after the WAL receiver restarts on an idle cluster (#1434) by @sarankumar1325 in https://github.com/prometheus-community/postgres_exporter/pull/1440
 * [BUGFIX] Log only allowlisted DSN parameters (`host`, `hostaddr`, `port`, `user`, `dbname`, `service`, `application_name` and `sslmode`) in logged DSNs and redacted errors. Previously every other parameter was logged, including `sslkey`, which holds a PEM private key when `sslinline=true`, by @sysadmind in https://github.com/prometheus-community/postgres_exporter/pull/1466
