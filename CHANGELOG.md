@@ -1,5 +1,7 @@
 ## main / (unreleased)
 
+* [FEATURE] `locks`: export `pg_locks_waiting_count`, the number of lock requests not yet granted per database and lock mode, by @eugercek in https://github.com/prometheus-community/postgres_exporter/pull/1246
+
 ## 0.21.1 / 2026-11-18
 
 * [CHANGE] Fix container image publishing #1469
