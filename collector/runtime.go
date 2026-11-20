@@ -83,6 +83,12 @@ func NewRuntime(validatedConfig config.ValidatedConfig, logger *slog.Logger) (*R
 		WithPGStatStatementsConfig(cfg.PGStatStatements),
 		WithWrapLargeCounters(cfg.WrapLargeCounters),
 	}
+	if cfg.DisableDefaultMetrics {
+		// pg_static is a default metric: keep honouring the legacy flag.
+		states := maps.Clone(cfg.Collectors)
+		states[config.CollectorVersion] = false
+		opts = append(opts, WithCollectorStates(states))
+	}
 	if cfg.AutoDiscoverDatabases {
 		// Run the database-scoped collectors (stat_user_tables,
 		// statio_user_tables, statio_user_indexes, ...) against every other
