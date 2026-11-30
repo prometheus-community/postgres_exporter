@@ -14,8 +14,12 @@
 package main
 
 import (
+	"bytes"
+	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/prometheus-community/postgres_exporter/config"
@@ -41,5 +45,45 @@ func TestHandleProbeRequiresTarget(t *testing.T) {
 
 	if got, want := response.Code, http.StatusBadRequest; got != want {
 		t.Fatalf("status code = %d, want %d", got, want)
+	}
+}
+
+// TestHandleProbeRedactsTargetPassword checks that the probe logs the parsed
+// DSN and not the raw target. TestDSNStringRedacted in the config package
+// covers the forms that a password can take in a DSN.
+func TestHandleProbeRedactsTargetPassword(t *testing.T) {
+	const password = "probe-target-secret"
+
+	// The port is closed, so the probe fails and logs the failure.
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("Listen() error = %v", err)
+	}
+	address := listener.Addr().String()
+	if err := listener.Close(); err != nil {
+		t.Fatalf("Close() error = %v", err)
+	}
+
+	authHandler, err := config.NewHandler(prometheus.NewRegistry())
+	if err != nil {
+		t.Fatalf("NewHandler() error = %v", err)
+	}
+	var logs bytes.Buffer
+	handler := handleProbe(
+		slog.New(slog.NewTextHandler(&logs, nil)),
+		authHandler,
+		config.NewConfigWithDefaults(),
+	)
+	target := "postgresql://probe_user:" + password + "@" + address + "/postgres"
+	request := httptest.NewRequest(http.MethodGet, "/probe?target="+target, nil)
+
+	handler.ServeHTTP(httptest.NewRecorder(), request)
+
+	output := logs.String()
+	if strings.Contains(output, password) {
+		t.Fatalf("logs contain the target password:\n%s", output)
+	}
+	if want := "target=postgresql://probe_user:******@" + address; !strings.Contains(output, want) {
+		t.Fatalf("logs do not contain %q:\n%s", want, output)
 	}
 }
