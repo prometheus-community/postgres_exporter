@@ -1,5 +1,7 @@
 ## main / (unreleased)
 
+* [BUGFIX] Count ungranted lock requests that have no database in `pg_locks`, such as a row-lock wait on a transaction ID, in `pg_locks_count` for the database of the waiting session #1485
+
 ## 0.21.1 / 2026-11-18
 
 * [CHANGE] Fix container image publishing #1469

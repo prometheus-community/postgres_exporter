@@ -46,6 +46,10 @@ var (
 		[]string{"datname", "mode"}, nil,
 	)
 
+	// A lock request that has not been granted yet and whose target does not
+	// belong to a database (a transaction ID or a shared object) has no usable
+	// pg_locks.database, so it is counted for the database of the waiting
+	// session. Granted locks keep using pg_locks.database as before.
 	pgLocksQuery = `
 		SELECT 
 		  pg_database.datname as datname,
@@ -67,16 +71,17 @@ var (
 		  CROSS JOIN pg_database 
 		  LEFT JOIN (
 		    SELECT 
-		      database, 
-		      lower(mode) AS mode, 
+		      CASE WHEN l.granted THEN l.database 
+		        ELSE COALESCE(NULLIF(l.database, 0), a.datid) 
+		      END AS database, 
+		      lower(l.mode) AS mode, 
 		      count(*) AS count 
 		    FROM 
-		      pg_locks 
-		    WHERE 
-		      database IS NOT NULL 
+		      pg_locks l 
+		      LEFT JOIN pg_stat_activity a ON a.pid = l.pid 
 		    GROUP BY 
-		      database, 
-		      lower(mode)
+		      1, 
+		      2
 		  ) AS tmp2 ON tmp.mode = tmp2.mode 
 		  and pg_database.oid = tmp2.database 
 		ORDER BY 
