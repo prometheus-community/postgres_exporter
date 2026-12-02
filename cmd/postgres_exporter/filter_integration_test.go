@@ -74,6 +74,8 @@ func TestCollectorFilterIntegration(t *testing.T) {
 		}
 	}
 	slices.Sort(enabled)
+	allEnabled := append([]string{config.CollectorSettings}, enabled...)
+	slices.Sort(allEnabled)
 
 	metrics := newTestMetricsHandler(t, cfg)
 
@@ -93,15 +95,36 @@ func TestCollectorFilterIntegration(t *testing.T) {
 		wantLegacy bool
 	}{
 		{
+			name:       "metrics unfiltered",
+			handler:    metrics,
+			target:     "/metrics",
+			want:       allEnabled,
+			wantLegacy: true,
+		},
+		{
+			name:       "probe unfiltered",
+			handler:    probe,
+			target:     "/probe?target=" + probeTarget,
+			want:       allEnabled,
+			wantLegacy: true,
+		},
+		{
 			name:    "metrics collect",
 			handler: metrics,
-			target:  "/metrics?collect[]=settings&collect[]=database",
-			want:    []string{config.CollectorDatabase, config.CollectorSettings},
+			target:  "/metrics?collect[]=settings&collect[]=roles",
+			want:    []string{config.CollectorRoles, config.CollectorSettings},
 		},
 		{
 			name:       "metrics exclude",
 			handler:    metrics,
 			target:     "/metrics?exclude[]=settings",
+			want:       enabled,
+			wantLegacy: true,
+		},
+		{
+			name:       "metrics exclude with an unknown collector",
+			handler:    metrics,
+			target:     "/metrics?exclude[]=settings&exclude[]=no_such_collector",
 			want:       enabled,
 			wantLegacy: true,
 		},
@@ -115,6 +138,13 @@ func TestCollectorFilterIntegration(t *testing.T) {
 			name:       "probe exclude",
 			handler:    probe,
 			target:     "/probe?target=" + probeTarget + "&exclude[]=settings",
+			want:       enabled,
+			wantLegacy: true,
+		},
+		{
+			name:       "probe exclude with an unknown collector",
+			handler:    probe,
+			target:     "/probe?target=" + probeTarget + "&exclude[]=settings&exclude[]=no_such_collector",
 			want:       enabled,
 			wantLegacy: true,
 		},
@@ -132,7 +162,10 @@ func TestCollectorFilterIntegration(t *testing.T) {
 			if !slices.Equal(names, test.want) {
 				t.Fatalf("pg_scrape_collector_success collectors = %v, want %v", names, test.want)
 			}
-			for _, name := range []string{config.CollectorSettings, config.CollectorDatabase} {
+			// Only collectors that read a single catalog snapshot: the database
+			// collector fails when another package's test drops a database
+			// between listing databases and calling pg_database_size().
+			for _, name := range []string{config.CollectorSettings, config.CollectorRoles} {
 				if value, ok := got[name]; ok && value != 1 {
 					t.Errorf("pg_scrape_collector_success{collector=%q} = %v, want 1", name, value)
 				}

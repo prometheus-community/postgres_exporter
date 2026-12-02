@@ -192,7 +192,7 @@ func TestPostgresCollectorSkipsDiscoveryWithoutDatabaseScopedCollectors(t *testi
 			}
 
 			tried := strings.Contains(logs.String(), "failed to connect to discovered database") &&
-				strings.Contains(logs.String(), lockedDB)
+				strings.Contains(logs.String(), "database="+lockedDB)
 			if tried != test.wantDiscovery {
 				t.Fatalf("connected to discovered database %q = %t, want %t; logs:\n%s", lockedDB, tried, test.wantDiscovery, logs.String())
 			}
