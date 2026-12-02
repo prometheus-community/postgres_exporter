@@ -20,8 +20,11 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/prometheus-community/postgres_exporter/config"
 	"github.com/prometheus/client_golang/prometheus"
@@ -83,7 +86,7 @@ func TestCollectorFilterIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewHandler() error = %v", err)
 	}
-	probe := handleProbe(promslog.NewNopLogger(), authHandler, cfg)
+	probe := handleProbe(promslog.NewNopLogger(), authHandler, cfg, scrapeTimeouts{})
 
 	probeTarget := url.QueryEscape(dsn)
 
@@ -172,6 +175,81 @@ func TestCollectorFilterIntegration(t *testing.T) {
 			}
 			if hasLegacy != test.wantLegacy {
 				t.Fatalf("pg_up present = %t, want %t", hasLegacy, test.wantLegacy)
+			}
+		})
+	}
+}
+
+func TestScrapeTimeoutHeaderIntegration(t *testing.T) {
+	dsn := os.Getenv("DATA_SOURCE_NAME")
+	if dsn == "" {
+		t.Skip("DATA_SOURCE_NAME is not set")
+	}
+
+	queriesPath := filepath.Join(t.TempDir(), "queries.yaml")
+	queries := `pg_slow_query:
+  query: "SELECT 1::float AS value FROM pg_sleep(3)"
+  metrics:
+    - value:
+        usage: "GAUGE"
+        description: "Value of a query that takes three seconds"
+`
+	if err := os.WriteFile(queriesPath, []byte(queries), 0o600); err != nil {
+		t.Fatalf("write queries: %v", err)
+	}
+
+	cfg := config.NewConfigWithDefaults()
+	cfg.DataSourceNames = []string{dsn}
+	cfg.UserQueriesPath = queriesPath
+	cfg.CollectionTimeout = time.Minute
+
+	enabled := newScrapeTimeouts(true, 0.25, promslog.NewNopLogger())
+	authHandler, err := config.NewHandler(prometheus.NewRegistry())
+	if err != nil {
+		t.Fatalf("NewHandler() error = %v", err)
+	}
+	probeTarget := "/probe?target=" + url.QueryEscape(dsn)
+
+	tests := []struct {
+		name       string
+		handler    http.Handler
+		target     string
+		wantCutOff bool
+	}{
+		{name: "metrics unfiltered", handler: newTestMetricsHandlerWithTimeouts(t, cfg, enabled), target: "/metrics", wantCutOff: true},
+		{name: "metrics exclude", handler: newTestMetricsHandlerWithTimeouts(t, cfg, enabled), target: "/metrics?exclude[]=stat_statements", wantCutOff: true},
+		{name: "probe", handler: handleProbe(promslog.NewNopLogger(), authHandler, cfg, enabled), target: probeTarget, wantCutOff: true},
+		{name: "metrics disabled", handler: newTestMetricsHandler(t, cfg), target: "/metrics"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodGet, test.target, nil)
+			request.Header.Set(scrapeTimeoutHeader, "1.5")
+			response := httptest.NewRecorder()
+
+			start := time.Now()
+			test.handler.ServeHTTP(response, request)
+			elapsed := time.Since(start)
+
+			if response.Code != http.StatusOK {
+				t.Fatalf("status code = %d, body: %s", response.Code, response.Body.String())
+			}
+			hasSlowQuery := strings.Contains(response.Body.String(), "pg_slow_query_value")
+			if test.wantCutOff {
+				if elapsed >= 2500*time.Millisecond {
+					t.Fatalf("scrape took %v, want it cut off after about 1.25s", elapsed)
+				}
+				if hasSlowQuery {
+					t.Fatal("slow query metric present, want it cut off")
+				}
+				return
+			}
+			if elapsed < 3*time.Second {
+				t.Fatalf("scrape took %v, want it to wait for the 3s query", elapsed)
+			}
+			if !hasSlowQuery {
+				t.Fatal("slow query metric missing")
 			}
 		})
 	}

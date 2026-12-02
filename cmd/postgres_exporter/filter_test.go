@@ -35,6 +35,11 @@ const unreachableDSN = "postgresql://postgres@127.0.0.1:1/postgres?sslmode=disab
 
 func newTestMetricsHandler(t *testing.T, cfg config.Config) http.Handler {
 	t.Helper()
+	return newTestMetricsHandlerWithTimeouts(t, cfg, scrapeTimeouts{})
+}
+
+func newTestMetricsHandlerWithTimeouts(t *testing.T, cfg config.Config, timeouts scrapeTimeouts) http.Handler {
+	t.Helper()
 	validated, err := cfg.Validate()
 	if err != nil {
 		t.Fatalf("Validate() error = %v", err)
@@ -50,7 +55,7 @@ func newTestMetricsHandler(t *testing.T, cfg config.Config) http.Handler {
 	if _, err := config.NewHandler(exporterMetrics); err != nil {
 		t.Fatalf("NewHandler() error = %v", err)
 	}
-	handler, err := handleMetrics(exporterMetrics, runtime)
+	handler, err := handleMetrics(exporterMetrics, runtime, timeouts)
 	if err != nil {
 		t.Fatalf("handleMetrics() error = %v", err)
 	}
@@ -214,7 +219,7 @@ func TestHandleProbeIgnoresUnknownExcludedCollector(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewHandler() error = %v", err)
 	}
-	handler := handleProbe(promslog.NewNopLogger(), authHandler, config.NewConfigWithDefaults())
+	handler := handleProbe(promslog.NewNopLogger(), authHandler, config.NewConfigWithDefaults(), scrapeTimeouts{})
 
 	request := httptest.NewRequest(http.MethodGet, "/probe?target=127.0.0.1:1&exclude[]=no_such_collector", nil)
 	response := httptest.NewRecorder()
@@ -233,7 +238,7 @@ func TestHandleProbeRejectsInvalidCollectorFilter(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewHandler() error = %v", err)
 	}
-	handler := handleProbe(promslog.NewNopLogger(), authHandler, config.NewConfigWithDefaults())
+	handler := handleProbe(promslog.NewNopLogger(), authHandler, config.NewConfigWithDefaults(), scrapeTimeouts{})
 
 	for _, query := range []string{
 		"collect[]=database&exclude[]=locks",

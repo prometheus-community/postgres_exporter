@@ -53,7 +53,9 @@ The `collect[]` and `exclude[]` parameters described in [Selecting collectors pe
 
 `--collection-timeout` (default `1m`) bounds how long a scrape is allowed to take before the exporter drops the connection. This protects against connections piling up if the database is slow to respond (e.g. during a large DDL operation holding locks). Values less than `1ms` are invalid.
 
-It is a single exporter-wide setting: the `scrape_timeout` of a Prometheus job is not passed to the exporter. When several jobs scrape the same exporter with different timeouts, for example with [per-scrape collector selection](configuration.md#selecting-collectors-per-scrape), set it a little below the longest `scrape_timeout`. If PostgreSQL is slow, the shorter jobs then time out as a whole instead of returning partial results.
+By default it is a single exporter-wide setting: the `scrape_timeout` of a Prometheus job is not used. When several jobs scrape the same exporter with different timeouts, for example with [per-scrape collector selection](configuration.md#selecting-collectors-per-scrape), set it a little below the longest `scrape_timeout`. If PostgreSQL is slow, the shorter jobs then time out as a whole instead of returning partial results.
+
+With `--collection-timeout.use-scrape-timeout`, each scrape is bounded by the `X-Prometheus-Scrape-Timeout-Seconds` header that Prometheus sends, minus `--timeout-offset` (default `0.25` seconds), and `--collection-timeout` only caps it. Every job then gets its own timeout, and a slow scrape returns the collectors that finished in time instead of failing as a whole.
 
 ## Running against non-superusers or unusual variants
 
