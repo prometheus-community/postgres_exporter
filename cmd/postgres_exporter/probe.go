@@ -84,13 +84,13 @@ func handleProbe(logger *slog.Logger, authHandler *config.Handler, baseConfig co
 
 		collectors, err := runtime.FilteredCollectors(params["collect[]"], params["exclude[]"])
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+			writeFilterError(w, err)
 			return
 		}
 
 		_ = ctx
 
 		// TODO check success, etc
-		newScrapeHandler(collectors...).ServeHTTP(w, r)
+		serveScrape(w, r, collectors...)
 	}
 }

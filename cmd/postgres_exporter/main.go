@@ -284,7 +284,10 @@ func (s *exporterServer) newMetricsHandler(b *bootstrap.Bootstrap) (http.Handler
 	b.Handle("/probe", b.MaxRequestsHandler(handleProbe(logger, authHandler, cfg)))
 	b.Handle("/debug/", http.DefaultServeMux)
 
-	metricsHandler := handleMetrics(registry, runtime)
+	metricsHandler, err := handleMetrics(registry, runtime)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create metrics handler: %w", err)
+	}
 
 	b.HandleFunc("/-/reload", handleReload(authHandler, *configFile))
 

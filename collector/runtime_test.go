@@ -14,6 +14,8 @@
 package collector
 
 import (
+	"bytes"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -127,12 +129,13 @@ func TestRuntimeFilteredCollectors(t *testing.T) {
 	slices.Sort(allButStatStatements)
 
 	tests := []struct {
-		name       string
-		include    []string
-		exclude    []string
-		want       []string
-		wantLegacy bool
-		wantErr    string
+		name        string
+		include     []string
+		exclude     []string
+		want        []string
+		wantLegacy  bool
+		wantUnknown int
+		wantErr     string
 	}{
 		{
 			name:       "no filter",
@@ -154,7 +157,7 @@ func TestRuntimeFilteredCollectors(t *testing.T) {
 			name:    "include and exclude together",
 			include: []string{config.CollectorDatabase},
 			exclude: []string{config.CollectorStatStatements},
-			wantErr: "combined collect[] and exclude[]",
+			wantErr: "include and exclude filters cannot be combined",
 		},
 		{
 			name:    "include unknown collector",
@@ -162,9 +165,18 @@ func TestRuntimeFilteredCollectors(t *testing.T) {
 			wantErr: `unknown collector "no_such_collector"`,
 		},
 		{
-			name:    "exclude unknown collector",
-			exclude: []string{"no_such_collector"},
-			wantErr: `unknown collector "no_such_collector"`,
+			name:        "exclude ignores an unknown collector",
+			exclude:     []string{"no_such_collector"},
+			want:        enabled,
+			wantLegacy:  true,
+			wantUnknown: 1,
+		},
+		{
+			name:        "exclude counts each unknown collector once",
+			exclude:     []string{config.CollectorStatStatements, "no_such_collector", "no_such_collector", "other_collector"},
+			want:        allButStatStatements,
+			wantLegacy:  true,
+			wantUnknown: 2,
 		},
 		{
 			name:    "include collector disabled by configuration",
@@ -174,7 +186,7 @@ func TestRuntimeFilteredCollectors(t *testing.T) {
 		{
 			name:    "exclude every enabled collector",
 			exclude: enabled,
-			wantErr: "disables every enabled collector",
+			wantErr: "exclude filter removes every enabled collector",
 		},
 	}
 
@@ -192,13 +204,15 @@ func TestRuntimeFilteredCollectors(t *testing.T) {
 			}
 
 			var got []string
-			hasLegacy := false
+			hasLegacy, hasUnknown, gotUnknown := false, false, 0
 			for _, c := range collectors {
 				switch c := c.(type) {
 				case *PostgresCollector:
 					for name := range c.Collectors {
 						got = append(got, name)
 					}
+				case unknownExcludedCollectors:
+					hasUnknown, gotUnknown = true, int(c)
 				default:
 					hasLegacy = hasLegacy || c == prometheus.Collector(runtime.exporter)
 				}
@@ -210,10 +224,42 @@ func TestRuntimeFilteredCollectors(t *testing.T) {
 			if hasLegacy != test.wantLegacy {
 				t.Fatalf("legacy exporter present = %t, want %t", hasLegacy, test.wantLegacy)
 			}
+			if wantMetric := len(test.exclude) > 0; hasUnknown != wantMetric {
+				t.Fatalf("unknown excluded collectors metric present = %t, want %t", hasUnknown, wantMetric)
+			}
+			if gotUnknown != test.wantUnknown {
+				t.Fatalf("unknown excluded collectors = %d, want %d", gotUnknown, test.wantUnknown)
+			}
 			if got := len(runtime.postgresCollector.Collectors); got != len(enabled) {
 				t.Fatalf("runtime collectors = %d after filtering, want %d", got, len(enabled))
 			}
 		})
+	}
+}
+
+func TestRuntimeFilteredCollectorsWarnsAboutUnknownExcludedCollectors(t *testing.T) {
+	validated, err := config.NewConfigWithDefaults().Validate()
+	if err != nil {
+		t.Fatalf("Validate() error = %v", err)
+	}
+	var logs bytes.Buffer
+	runtime, err := NewRuntime(validated, slog.New(slog.NewTextHandler(&logs, nil)))
+	if err != nil {
+		t.Fatalf("NewRuntime() error = %v", err)
+	}
+	defer runtime.Close()
+
+	if _, err := runtime.FilteredCollectors(nil, []string{config.CollectorSettings, "no_such_collector"}); err != nil {
+		t.Fatalf("FilteredCollectors() error = %v", err)
+	}
+	var warning string
+	for _, line := range strings.Split(logs.String(), "\n") {
+		if strings.Contains(line, "Ignoring unknown collectors in exclude filter") {
+			warning = line
+		}
+	}
+	if !strings.Contains(warning, "level=WARN") || !strings.Contains(warning, "no_such_collector") || strings.Contains(warning, config.CollectorSettings) {
+		t.Fatalf("warning = %q, want a WARN naming only no_such_collector; logs:\n%s", warning, logs.String())
 	}
 }
 

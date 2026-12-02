@@ -50,7 +50,11 @@ func newTestMetricsHandler(t *testing.T, cfg config.Config) http.Handler {
 	if _, err := config.NewHandler(exporterMetrics); err != nil {
 		t.Fatalf("NewHandler() error = %v", err)
 	}
-	return handleMetrics(exporterMetrics, runtime)
+	handler, err := handleMetrics(exporterMetrics, runtime)
+	if err != nil {
+		t.Fatalf("handleMetrics() error = %v", err)
+	}
+	return handler
 }
 
 func scrapeFamilies(t *testing.T, handler http.Handler, target string) (int, string, map[string]*dto.MetricFamily) {
@@ -88,25 +92,32 @@ func TestHandleMetrics(t *testing.T) {
 			query:      "",
 			wantStatus: http.StatusOK,
 			want:       []string{"go_goroutines", "postgres_exporter_config_last_reload_successful", "pg_exporter_scrapes_total"},
+			wantAbsent: []string{"pg_scrape_exclude_unknown_collectors"},
 		},
 		{
 			name:       "collect keeps exporter metrics and skips the legacy exporter",
 			query:      "collect[]=stat_statements",
 			wantStatus: http.StatusOK,
 			want:       []string{"go_goroutines", "postgres_exporter_config_last_reload_successful"},
-			wantAbsent: []string{"pg_exporter_scrapes_total", "pg_up"},
+			wantAbsent: []string{"pg_exporter_scrapes_total", "pg_up", "pg_scrape_exclude_unknown_collectors"},
 		},
 		{
 			name:       "exclude keeps exporter metrics and the legacy exporter",
 			query:      "exclude[]=stat_statements",
 			wantStatus: http.StatusOK,
-			want:       []string{"go_goroutines", "postgres_exporter_config_last_reload_successful", "pg_exporter_scrapes_total"},
+			want:       []string{"go_goroutines", "postgres_exporter_config_last_reload_successful", "pg_exporter_scrapes_total", "pg_scrape_exclude_unknown_collectors"},
+		},
+		{
+			name:       "exclude ignores unknown collectors",
+			query:      "exclude[]=no_such_collector",
+			wantStatus: http.StatusOK,
+			want:       []string{"go_goroutines", "pg_exporter_scrapes_total", "pg_scrape_exclude_unknown_collectors"},
 		},
 		{
 			name:       "collect and exclude together",
 			query:      "collect[]=database&exclude[]=stat_statements",
 			wantStatus: http.StatusBadRequest,
-			wantBody:   "combined collect[] and exclude[]",
+			wantBody:   "include and exclude filters cannot be combined",
 		},
 		{
 			name:       "unknown collector",
@@ -168,6 +179,55 @@ func TestHandleMetricsExcludeReusesLegacyExporter(t *testing.T) {
 	}
 }
 
+func TestHandleMetricsCountsUnknownExcludedCollectors(t *testing.T) {
+	handler := newTestMetricsHandler(t, config.NewConfigWithDefaults())
+
+	tests := []struct {
+		query string
+		want  float64
+	}{
+		{query: "exclude[]=settings", want: 0},
+		{query: "exclude[]=settings&exclude[]=no_such_collector&exclude[]=no_such_collector&exclude[]=other_collector", want: 2},
+	}
+	for _, test := range tests {
+		t.Run(test.query, func(t *testing.T) {
+			status, body, families := scrapeFamilies(t, handler, "/metrics?"+test.query)
+			if status != http.StatusOK {
+				t.Fatalf("status code = %d, body: %s", status, body)
+			}
+			family, ok := families["pg_scrape_exclude_unknown_collectors"]
+			if !ok {
+				t.Fatal("pg_scrape_exclude_unknown_collectors missing")
+			}
+			if got := family.GetType(); got != dto.MetricType_GAUGE {
+				t.Fatalf("pg_scrape_exclude_unknown_collectors type = %v, want %v", got, dto.MetricType_GAUGE)
+			}
+			if got := family.GetMetric()[0].GetGauge().GetValue(); got != test.want {
+				t.Fatalf("pg_scrape_exclude_unknown_collectors = %v, want %v", got, test.want)
+			}
+		})
+	}
+}
+
+func TestHandleProbeIgnoresUnknownExcludedCollector(t *testing.T) {
+	authHandler, err := config.NewHandler(prometheus.NewRegistry())
+	if err != nil {
+		t.Fatalf("NewHandler() error = %v", err)
+	}
+	handler := handleProbe(promslog.NewNopLogger(), authHandler, config.NewConfigWithDefaults())
+
+	request := httptest.NewRequest(http.MethodGet, "/probe?target=127.0.0.1:1&exclude[]=no_such_collector", nil)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+
+	if got, want := response.Code, http.StatusOK; got != want {
+		t.Fatalf("status code = %d, want %d, body: %s", got, want, response.Body.String())
+	}
+	if want := "pg_scrape_exclude_unknown_collectors 1"; !strings.Contains(response.Body.String(), want) {
+		t.Fatalf("body does not contain %q: %s", want, response.Body.String())
+	}
+}
+
 func TestHandleProbeRejectsInvalidCollectorFilter(t *testing.T) {
 	authHandler, err := config.NewHandler(prometheus.NewRegistry())
 	if err != nil {
@@ -215,10 +275,13 @@ func (c barrierCollector) Collect(ch chan<- prometheus.Metric) {
 
 func TestScrapeHandlerCollectsConcurrently(t *testing.T) {
 	first, second := make(chan struct{}), make(chan struct{})
-	handler := newScrapeHandler(
+	handler, err := newScrapeHandler(
 		barrierCollector{started: first, other: second, desc: prometheus.NewDesc("test_first_overlapped", "test", nil, nil)},
 		barrierCollector{started: second, other: first, desc: prometheus.NewDesc("test_second_overlapped", "test", nil, nil)},
 	)
+	if err != nil {
+		t.Fatalf("newScrapeHandler() error = %v", err)
+	}
 
 	status, body, families := scrapeFamilies(t, handler, "/metrics")
 	if status != http.StatusOK {

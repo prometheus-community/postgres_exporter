@@ -30,6 +30,28 @@ type Runtime struct {
 	exporter          *exporter.Exporter
 	postgresCollector *PostgresCollector
 	collectorStates   map[string]bool
+	logger            *slog.Logger
+}
+
+// scrapeExcludeUnknownDesc reports how many names in the exclude filter of a
+// scrape matched no collector. It is only exposed on scrapes that use the
+// filter.
+var scrapeExcludeUnknownDesc = prometheus.NewDesc(
+	prometheus.BuildFQName(namespace, "scrape", "exclude_unknown_collectors"),
+	"postgres_exporter: Number of collector names in the exclude filter of this scrape that matched no collector.",
+	nil,
+	nil,
+)
+
+// unknownExcludedCollectors exposes scrapeExcludeUnknownDesc for one scrape.
+type unknownExcludedCollectors int
+
+func (u unknownExcludedCollectors) Describe(ch chan<- *prometheus.Desc) {
+	ch <- scrapeExcludeUnknownDesc
+}
+
+func (u unknownExcludedCollectors) Collect(ch chan<- prometheus.Metric) {
+	ch <- prometheus.MustNewConstMetric(scrapeExcludeUnknownDesc, prometheus.GaugeValue, float64(u))
 }
 
 func NewRuntime(validatedConfig config.ValidatedConfig, logger *slog.Logger) (*Runtime, error) {
@@ -47,6 +69,7 @@ func NewRuntime(validatedConfig config.ValidatedConfig, logger *slog.Logger) (*R
 	runtime := &Runtime{
 		exporter:        exporterCollector,
 		collectorStates: collectorStates,
+		logger:          logger,
 	}
 
 	if len(cfg.DataSourceNames) == 0 {
@@ -93,38 +116,59 @@ func (r *Runtime) Collectors() []prometheus.Collector {
 	return collectors
 }
 
+// FilteredCollectors returns the collectors for a scrape that is restricted
+// to a subset of the enabled collectors, named as in the --collector.<name>
+// flags. With neither filter set it returns Collectors(). The two filters
+// cannot be combined.
+//
+// include runs only the named collectors, without the legacy exporter. Every
+// name must be known and enabled.
+//
+// exclude runs every enabled collector except the named ones, together with
+// the legacy exporter. Unknown names are logged and ignored, so that a
+// collector that is renamed or removed cannot fail the whole scrape, and their
+// number is reported in pg_scrape_exclude_unknown_collectors. Excluding every
+// enabled collector is an error.
 func (r *Runtime) FilteredCollectors(include, exclude []string) ([]prometheus.Collector, error) {
 	if len(include) > 0 && len(exclude) > 0 {
-		return nil, errors.New("combined collect[] and exclude[] filters are not allowed")
+		return nil, errors.New("include and exclude filters cannot be combined")
 	}
 	if len(include) == 0 && len(exclude) == 0 {
 		return r.Collectors(), nil
-	}
-	for _, name := range slices.Concat(include, exclude) {
-		if _, ok := r.collectorStates[name]; !ok {
-			return nil, fmt.Errorf("unknown collector %q", name)
-		}
 	}
 
 	selected := make(map[string]bool)
 	var collectors []prometheus.Collector
 	if len(include) > 0 {
 		for _, name := range include {
-			if !r.collectorStates[name] {
+			enabled, known := r.collectorStates[name]
+			if !known {
+				return nil, fmt.Errorf("unknown collector %q", name)
+			}
+			if !enabled {
 				return nil, fmt.Errorf("collector %q is disabled", name)
 			}
 			selected[name] = true
 		}
 	} else {
+		var unknown []string
+		for _, name := range exclude {
+			if _, known := r.collectorStates[name]; !known && !slices.Contains(unknown, name) {
+				unknown = append(unknown, name)
+			}
+		}
+		if len(unknown) > 0 {
+			r.logger.Warn("Ignoring unknown collectors in exclude filter", "collectors", unknown)
+		}
 		for name, enabled := range r.collectorStates {
 			if enabled && !slices.Contains(exclude, name) {
 				selected[name] = true
 			}
 		}
 		if len(selected) == 0 {
-			return nil, errors.New("exclude[] filter disables every enabled collector")
+			return nil, errors.New("exclude filter removes every enabled collector")
 		}
-		collectors = append(collectors, r.exporter)
+		collectors = append(collectors, r.exporter, unknownExcludedCollectors(len(unknown)))
 	}
 	if r.postgresCollector != nil {
 		collectors = append(collectors, r.postgresCollector.withCollectors(selected))

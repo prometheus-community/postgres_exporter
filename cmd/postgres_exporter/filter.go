@@ -14,6 +14,7 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
 
 	"github.com/prometheus-community/postgres_exporter/collector"
@@ -21,16 +22,39 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
-func newScrapeHandler(collectors ...prometheus.Collector) http.Handler {
+// newScrapeHandler serves collectors from a single registry, so that they are
+// collected concurrently within a scrape.
+func newScrapeHandler(collectors ...prometheus.Collector) (http.Handler, error) {
 	registry := prometheus.NewRegistry()
 	for _, c := range collectors {
-		registry.MustRegister(c)
+		if err := registry.Register(c); err != nil {
+			return nil, err
+		}
 	}
-	return promhttp.HandlerFor(registry, promhttp.HandlerOpts{})
+	return promhttp.HandlerFor(registry, promhttp.HandlerOpts{}), nil
 }
 
-func handleMetrics(exporterMetrics prometheus.Collector, runtime *collector.Runtime) http.Handler {
-	unfiltered := newScrapeHandler(append([]prometheus.Collector{exporterMetrics}, runtime.Collectors()...)...)
+// serveScrape serves collectors for the current request only.
+func serveScrape(w http.ResponseWriter, r *http.Request, collectors ...prometheus.Collector) {
+	handler, err := newScrapeHandler(collectors...)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("could not register collectors: %v", err), http.StatusInternalServerError)
+		return
+	}
+	handler.ServeHTTP(w, r)
+}
+
+// writeFilterError reports collect[] or exclude[] parameters that
+// collector.Runtime.FilteredCollectors rejected.
+func writeFilterError(w http.ResponseWriter, err error) {
+	http.Error(w, fmt.Sprintf("invalid collect[]/exclude[] parameters: %v", err), http.StatusBadRequest)
+}
+
+func handleMetrics(exporterMetrics prometheus.Collector, runtime *collector.Runtime) (http.Handler, error) {
+	unfiltered, err := newScrapeHandler(append([]prometheus.Collector{exporterMetrics}, runtime.Collectors()...)...)
+	if err != nil {
+		return nil, err
+	}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		params := r.URL.Query()
@@ -41,9 +65,9 @@ func handleMetrics(exporterMetrics prometheus.Collector, runtime *collector.Runt
 		}
 		collectors, err := runtime.FilteredCollectors(include, exclude)
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+			writeFilterError(w, err)
 			return
 		}
-		newScrapeHandler(append([]prometheus.Collector{exporterMetrics}, collectors...)...).ServeHTTP(w, r)
-	})
+		serveScrape(w, r, append([]prometheus.Collector{exporterMetrics}, collectors...)...)
+	}), nil
 }
