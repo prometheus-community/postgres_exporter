@@ -1,7 +1,7 @@
 ## main / (unreleased)
 
-* [FEATURE] Add `collect[]` and `exclude[]` parameters to `/metrics` and `/probe` to select collectors per scrape
-* [ENHANCEMENT] Skip connecting to discovered databases when no database-scoped collector is enabled
+* [FEATURE] Add `collect[]` and `exclude[]` parameters to `/metrics` and `/probe` to select collectors per scrape. Unknown names in `exclude[]` are ignored and counted in the new `pg_scrape_exclude_unknown_collectors` metric. Scrape configs that already set these parameters, which were ignored until now, start filtering. #1481
+* [ENHANCEMENT] Skip connecting to discovered databases when no database-scoped collector is enabled #1481
 
 ## 0.21.1 / 2026-11-18
 

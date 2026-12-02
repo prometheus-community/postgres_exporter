@@ -63,12 +63,21 @@ scrape_configs:
 
 ## Selecting collectors per scrape
 
-Both `/metrics` and `/probe` accept `collect[]` and `exclude[]` URL parameters, which restrict a single scrape to a subset of the collectors enabled by flags. This allows scraping expensive collectors, such as `stat_statements`, from the same exporter with a longer `scrape_interval` and `scrape_timeout` than the rest.
+Both `/metrics` and `/probe` accept `collect[]` and `exclude[]` URL parameters, which restrict a single scrape to a subset of the collectors enabled by flags. This allows scraping expensive collectors, such as `stat_statements`, from the same exporter with a longer `scrape_interval` and `scrape_timeout` than the rest. Collectors are named as in their `--collector.<name>` flags.
 
 * `collect[]=<name>` runs only the listed collectors. The legacy metrics (`pg_up`, the default metrics, and `queries.yaml`) are not collected.
 * `exclude[]=<name>` runs every enabled collector except the listed ones, together with the legacy metrics.
 
-A request returns `400 Bad Request` when it combines `collect[]` and `exclude[]`, names an unknown collector, asks to `collect[]` a collector disabled by flags, or excludes every enabled collector. On `/metrics`, the exporter's own metrics (`go_*`, `process_*`, `postgres_exporter_*`) are returned with or without a filter, unless disabled with `--web.disable-exporter-metrics`.
+A request returns `400 Bad Request` when it combines `collect[]` and `exclude[]`, asks to `collect[]` an unknown collector or one disabled by flags, or excludes every enabled collector.
+
+Unknown names in `exclude[]` do not fail the scrape, so that a collector renamed or removed in a later release cannot take every metric of a target offline. They are logged as a warning and counted in `pg_scrape_exclude_unknown_collectors`, which is exposed on every scrape that uses `exclude[]`. Alert on it to catch typos:
+```yaml
+- alert: PostgresExporterUnknownExcludedCollector
+  expr: pg_scrape_exclude_unknown_collectors > 0
+  for: 15m
+```
+
+On `/metrics`, the exporter's own metrics are returned with or without a filter: `go_*`, `process_*` and `postgres_exporter_build_info` unless disabled with `--web.disable-exporter-metrics`, and the `postgres_exporter_config_*` reload metrics always.
 
 Example Prometheus config for an exporter started with `--collector.stat_statements --collection-timeout=50s`:
 ```yaml
@@ -90,7 +99,9 @@ scrape_configs:
 
 The same parameters can be combined with `target` and `auth_module` on `/probe`.
 
-`--collection-timeout` is a single exporter-wide setting and applies to every scrape, filtered or not; the `scrape_timeout` of a job is not passed to the exporter. Collectors still running when `--collection-timeout` expires report `pg_scrape_collector_success` 0 and their metrics are omitted, so a `scrape_timeout` longer than `--collection-timeout` does not give them more time. Set `--collection-timeout` a little below the longest `scrape_timeout`, as in the example above, so that the response reaches Prometheus before the scrape times out.
+A `collect[]` scrape does not include `pg_up`. If the exporter cannot connect to PostgreSQL, such a scrape still succeeds but returns no PostgreSQL metrics, so detect an unreachable server with `pg_up` from the job that uses `exclude[]` or no filter.
+
+`--collection-timeout` is a single exporter-wide setting and applies to every scrape, filtered or not; the `scrape_timeout` of a job is not passed to the exporter. Collectors still running when `--collection-timeout` expires report `pg_scrape_collector_success` 0 and their metrics are omitted, so a `scrape_timeout` longer than `--collection-timeout` does not give them more time. Set `--collection-timeout` a little below the longest `scrape_timeout`, as in the example above, so that the response reaches Prometheus before the scrape times out. This also lets the collectors of the shorter jobs run past their own `scrape_timeout`: if PostgreSQL is slow, those scrapes fail as a whole (`up` is 0) instead of returning partial results.
 
 ## Configuration File
 
