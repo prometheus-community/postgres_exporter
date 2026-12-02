@@ -403,3 +403,117 @@ func TestNewRuntimePropagatesLongRunningTransactionsThreshold(t *testing.T) {
 		t.Fatalf("threshold = %v, want %v", got, want)
 	}
 }
+
+func TestRuntimeFilteredCollectorsWithTimeout(t *testing.T) {
+	cfg := config.NewConfigWithDefaults()
+	cfg.DataSourceNames = []string{"postgresql://localhost:5432/postgres?sslmode=disable"}
+	cfg.CollectionTimeout = time.Minute
+	validated, err := cfg.Validate()
+	if err != nil {
+		t.Fatalf("Validate() error = %v", err)
+	}
+	runtime, err := NewRuntime(validated, promslog.NewNopLogger())
+	if err != nil {
+		t.Fatalf("NewRuntime() error = %v", err)
+	}
+	defer runtime.Close()
+
+	if got := runtime.CollectionTimeout(); got != time.Minute {
+		t.Fatalf("CollectionTimeout() = %v, want %v", got, time.Minute)
+	}
+
+	tests := []struct {
+		name          string
+		include       []string
+		exclude       []string
+		timeout       time.Duration
+		wantLimited   bool
+		wantLegacy    bool
+		wantUnchanged bool
+	}{
+		{name: "zero keeps the runtime collectors", timeout: 0, wantLegacy: true, wantUnchanged: true},
+		{name: "equal keeps the runtime collectors", timeout: time.Minute, wantLegacy: true, wantUnchanged: true},
+		{name: "longer keeps the runtime collectors", timeout: 2 * time.Minute, wantLegacy: true, wantUnchanged: true},
+		{name: "shorter unfiltered", timeout: 5 * time.Second, wantLimited: true, wantLegacy: true},
+		{name: "shorter with include", include: []string{config.CollectorSettings}, timeout: 5 * time.Second, wantLimited: true},
+		{name: "shorter with exclude", exclude: []string{config.CollectorSettings, "no_such_collector"}, timeout: 5 * time.Second, wantLimited: true, wantLegacy: true},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			collectors, err := runtime.FilteredCollectorsWithTimeout(test.include, test.exclude, test.timeout)
+			if err != nil {
+				t.Fatalf("FilteredCollectorsWithTimeout() error = %v", err)
+			}
+
+			var native *PostgresCollector
+			hasLegacy, hasUnknown := false, false
+			for _, c := range collectors {
+				switch c := c.(type) {
+				case *PostgresCollector:
+					native = c
+				case timeoutExporter:
+					hasLegacy = true
+					if !test.wantLimited {
+						t.Fatal("legacy exporter wrapped with a timeout, want the runtime exporter")
+					}
+					if c.Exporter != runtime.exporter || c.timeout != test.timeout {
+						t.Fatalf("legacy exporter = %p with timeout %v, want %p with %v", c.Exporter, c.timeout, runtime.exporter, test.timeout)
+					}
+				case unknownExcludedCollectors:
+					hasUnknown = true
+				default:
+					if c != prometheus.Collector(runtime.exporter) {
+						t.Fatalf("unexpected collector %T", c)
+					}
+					hasLegacy = true
+					if test.wantLimited {
+						t.Fatal("legacy exporter not wrapped with a timeout")
+					}
+				}
+			}
+
+			if hasLegacy != test.wantLegacy {
+				t.Fatalf("legacy exporter present = %t, want %t", hasLegacy, test.wantLegacy)
+			}
+			if hasUnknown != (len(test.exclude) > 0) {
+				t.Fatalf("unknown excluded collectors metric present = %t, want %t", hasUnknown, len(test.exclude) > 0)
+			}
+			if native == nil {
+				t.Fatal("native collector missing")
+			}
+			if test.wantUnchanged && native != runtime.postgresCollector {
+				t.Fatal("native collector is a copy, want the runtime collector")
+			}
+			wantTimeout := time.Minute
+			if test.wantLimited {
+				wantTimeout = test.timeout
+				if native == runtime.postgresCollector {
+					t.Fatal("native collector is the runtime collector, want a copy")
+				}
+			}
+			if native.CollectionTimeout != wantTimeout {
+				t.Fatalf("native CollectionTimeout = %v, want %v", native.CollectionTimeout, wantTimeout)
+			}
+			if runtime.postgresCollector.CollectionTimeout != time.Minute {
+				t.Fatalf("runtime CollectionTimeout = %v after filtering, want %v", runtime.postgresCollector.CollectionTimeout, time.Minute)
+			}
+		})
+	}
+}
+
+func TestRuntimeFilteredCollectorsWithTimeoutRejectsInvalidFilter(t *testing.T) {
+	validated, err := config.NewConfigWithDefaults().Validate()
+	if err != nil {
+		t.Fatalf("Validate() error = %v", err)
+	}
+	runtime, err := NewRuntime(validated, promslog.NewNopLogger())
+	if err != nil {
+		t.Fatalf("NewRuntime() error = %v", err)
+	}
+	defer runtime.Close()
+
+	if _, err := runtime.FilteredCollectorsWithTimeout([]string{"no_such_collector"}, nil, time.Second); err == nil {
+		t.Fatal("FilteredCollectorsWithTimeout() error = nil, want error")
+	}
+}
