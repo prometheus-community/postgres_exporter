@@ -45,12 +45,23 @@ var (
 		"Number of locks",
 		[]string{"datname", "mode"}, nil,
 	)
+	pgLocksWaitingDesc = prometheus.NewDesc(
+		prometheus.BuildFQName(
+			namespace,
+			locksSubsystem,
+			"waiting_count",
+		),
+		"Number of lock requests not yet granted",
+		[]string{"datname", "mode"}, nil,
+	)
 
+	// Using sum(CASE) instead of FILTER to also support Postgres versions older than 9.4.
 	pgLocksQuery = `
 		SELECT 
 		  pg_database.datname as datname,
 		  tmp.mode as mode,
-		  COALESCE(count, 0) as count 
+		  COALESCE(count, 0) as count,
+		  COALESCE(waiting, 0) as waiting
 		FROM 
 		  (
 		    VALUES 
@@ -69,7 +80,8 @@ var (
 		    SELECT 
 		      database, 
 		      lower(mode) AS mode, 
-		      count(*) AS count 
+		      count(*) AS count,
+		      sum(CASE WHEN NOT granted THEN 1 ELSE 0 END) AS waiting
 		    FROM 
 		      pg_locks 
 		    WHERE 
@@ -99,9 +111,10 @@ func (c PGLocksCollector) Update(ctx context.Context, instance *instance, ch cha
 
 	var datname, mode sql.NullString
 	var count sql.NullInt64
+	var waiting int64
 
 	for rows.Next() {
-		if err := rows.Scan(&datname, &mode, &count); err != nil {
+		if err := rows.Scan(&datname, &mode, &count, &waiting); err != nil {
 			return err
 		}
 
@@ -117,6 +130,11 @@ func (c PGLocksCollector) Update(ctx context.Context, instance *instance, ch cha
 		ch <- prometheus.MustNewConstMetric(
 			pgLocksDesc,
 			prometheus.GaugeValue, countMetric,
+			datname.String, mode.String,
+		)
+		ch <- prometheus.MustNewConstMetric(
+			pgLocksWaitingDesc,
+			prometheus.GaugeValue, float64(waiting),
 			datname.String, mode.String,
 		)
 	}
