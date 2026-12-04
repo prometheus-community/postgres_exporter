@@ -60,7 +60,7 @@ func handleProbe(logger *slog.Logger, authHandler *config.Handler, baseConfig co
 
 		// TODO(@sysadmind): Timeout
 
-		tl := logger.With("target", target)
+		tl := logger.With("target", dsn.String())
 
 		// Copy process-level config before setting the per-request target DSN.
 		probeConfig := baseConfig
