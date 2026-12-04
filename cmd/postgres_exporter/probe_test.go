@@ -48,9 +48,6 @@ func TestHandleProbeRequiresTarget(t *testing.T) {
 	}
 }
 
-// TestHandleProbeRedactsTargetPassword checks that the probe logs the parsed
-// DSN and not the raw target. TestDSNStringRedacted in the config package
-// covers the forms that a password can take in a DSN.
 func TestHandleProbeRedactsTargetPassword(t *testing.T) {
 	const password = "probe-target-secret"
 
@@ -88,9 +85,6 @@ func TestHandleProbeRedactsTargetPassword(t *testing.T) {
 	}
 }
 
-// TestHandleProbeMalformedTargetOmitsPassword checks that the probe rejects a
-// target that does not parse, and that neither the logs nor the response body
-// hold the password of that target.
 func TestHandleProbeMalformedTargetOmitsPassword(t *testing.T) {
 	const password = "probe-target-secret"
 
