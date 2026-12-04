@@ -104,6 +104,33 @@ Collectors fail independently: if one errors — a missing extension, an unsuppo
 
 Run `postgres_exporter --help` for the exact, current list of flags — new collectors are added over time and these tables can drift.
 
+## Selecting collectors per scrape
+
+A single scrape can be restricted to a subset of the enabled collectors with the `collect[]` and `exclude[]` URL parameters, on both `/metrics` and `/probe`. Use it to scrape an expensive collector such as `stat_statements` from a separate Prometheus job with a longer `scrape_interval`. Example for an exporter started with `--collector.stat_statements --collection-timeout=50s`:
+
+```yaml
+scrape_configs:
+  - job_name: 'postgres'
+    scrape_interval: 30s
+    params:
+      exclude[]: [stat_statements]
+    static_configs:
+      - targets: ['127.0.0.1:9187']
+  - job_name: 'postgres_stat_statements'
+    scrape_interval: 5m
+    scrape_timeout: 1m
+    params:
+      collect[]: [stat_statements]
+    static_configs:
+      - targets: ['127.0.0.1:9187']
+```
+
+- `collect[]` runs only the listed collectors and skips the legacy metrics, including `pg_up`. Naming an unknown collector, or one disabled by flags, fails the scrape with `400 Bad Request`.
+- `exclude[]` runs every other enabled collector, together with the legacy metrics. Unknown names are ignored with a warning and counted in `pg_scrape_exclude_unknown_collectors`, so a typo cannot take every metric of a target offline; alert on that metric being above 0.
+- The two parameters cannot be combined, and excluding every enabled collector is an error.
+
+`--collection-timeout` applies to every scrape unless `--collection-timeout.use-scrape-timeout` is set — see [Connecting](connecting.md#connection-timeout). The [main README](../README.md#selecting-collectors-per-scrape) covers the details.
+
 ## Common flags
 
 Flags specific to this exporter:
@@ -112,6 +139,8 @@ Flags specific to this exporter:
 |---|---|
 | `--config.file` | Path to the [config file](#config-file). Default `postgres_exporter.yml`. |
 | `--collection-timeout` | Per-scrape timeout. Default `1m`. See [Connecting](connecting.md#connection-timeout). |
+| `--collection-timeout.use-scrape-timeout` | Bound each scrape by the `X-Prometheus-Scrape-Timeout-Seconds` header minus `--timeout-offset`, up to `--collection-timeout`. Default off. See [Connecting](connecting.md#connection-timeout). |
+| `--timeout-offset` | Seconds subtracted from the Prometheus scrape timeout with `--collection-timeout.use-scrape-timeout`. Default `0.25`. |
 | `--wrap-large-counters` | Wrap 64-bit counters at 2^53 to avoid floating point rounding. Default `true`. |
 
 ### Flags from the Prometheus toolkit
