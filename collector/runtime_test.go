@@ -65,6 +65,7 @@ func TestNewRuntimeCollectorsWithoutDataSource(t *testing.T) {
 func TestNewRuntimeCollectorsWithDataSource(t *testing.T) {
 	cfg := config.NewConfigWithDefaults()
 	cfg.DataSourceNames = []string{"postgresql://localhost:5432/postgres?sslmode=disable"}
+	cfg.DisableDefaultMetrics = true
 	validated, err := cfg.Validate()
 	if err != nil {
 		t.Fatalf("Validate() error = %v", err)
@@ -78,6 +79,9 @@ func TestNewRuntimeCollectorsWithDataSource(t *testing.T) {
 
 	if got, want := len(runtime.Collectors()), 2; got != want {
 		t.Fatalf("len(Collectors()) = %d, want %d", got, want)
+	}
+	if _, ok := runtime.postgresCollector.Collectors[config.CollectorVersion]; !ok {
+		t.Fatal("version collector disabled by DisableDefaultMetrics")
 	}
 }
 
