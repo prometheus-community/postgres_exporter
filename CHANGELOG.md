@@ -1,6 +1,14 @@
 ## main / (unreleased)
 
-* [CHANGE] Move the `pg_static` metric from the legacy exporter path to a native `version` collector (enabled by default). Metric name, `version`/`short_version` labels and help text are unchanged, but the legacy `server` and `--constantLabels` labels are no longer attached. Like other server-scoped collectors it is emitted once, for the first data source: with several data sources and no auto-discovery, the legacy per-data-source series (told apart by `server`) become one. It is now also controlled by `--[no-]collector.version`; `--disable-default-metrics` still disables it. Like other native collectors, it does not apply `--metric-prefix`.
+**WARNING: upgrading changes the `pg_static` metric.**
+The default-enabled `version` collector drops the legacy `server` and
+`--constantLabels` labels and emits one series for the first configured data
+source instead of one per configured data source.
+`--disable-default-metrics` no longer disables this metric. Update dashboards
+and alerts that rely on the old series or labels, and use
+`--no-collector.version` to disable it.
+
+* [CHANGE] Move `pg_static` from the legacy exporter to the default-enabled `version` collector. Previously, it was emitted per configured data source with legacy labels. After upgrading, it is emitted once for the first configured data source without those labels.
 
 ## 0.21.1 / 2026-11-18
 
