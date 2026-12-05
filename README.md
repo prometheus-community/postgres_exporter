@@ -470,6 +470,15 @@ Run following command if you use PostgreSQL versions >= 10
 GRANT pg_monitor to postgres_exporter;
 ```
 
+If you grant `pg_read_all_stats` instead of `pg_monitor`, the `wal` collector
+also needs to run `pg_ls_waldir()`. By default only superusers and `pg_monitor`
+can run it, so grant it as well:
+```sql
+GRANT EXECUTE ON FUNCTION pg_catalog.pg_ls_waldir() TO postgres_exporter;
+```
+If you can't grant it, as on some managed services, disable the collector with
+`--no-collector.wal`.
+
 Run following SQL commands only if you use PostgreSQL versions older than 10.
 In PostgreSQL, views run with the permissions of the user that created them so
 they can act as security barriers. Functions need to be created to share this
