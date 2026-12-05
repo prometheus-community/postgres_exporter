@@ -1,0 +1,4 @@
+# HELP pg_roles_connection_limit Connection limit set for the role
+# TYPE pg_roles_connection_limit gauge
+pg_roles_connection_limit{rolname="alice"} 3
+pg_roles_connection_limit{rolname="bob"} 7
