@@ -169,8 +169,8 @@ func DumpMaps() {
 	}
 }
 
-// Every built-in metric now lives in the collector package; only user queries
-// (--extend.query-path) still go through the legacy path.
+// Built-in metric queries now live in the collector package. The legacy path
+// still serves user queries (--extend.query-path) and emits pg_static and pg_up.
 var builtinMetricMaps = map[string]intermediateMetricMap{}
 
 // Turn the MetricMap column mapping into a prometheus descriptor mapping.

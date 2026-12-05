@@ -16,7 +16,9 @@ package collector
 import (
 	"context"
 	"database/sql"
+	"strings"
 
+	"github.com/blang/semver/v4"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
@@ -45,20 +47,42 @@ var (
 	statDatabaseConflictsSnapshotDesc   = statDatabaseConflictsDesc("confl_snapshot", "Number of queries in this database that have been canceled due to old snapshots")
 	statDatabaseConflictsBufferpinDesc  = statDatabaseConflictsDesc("confl_bufferpin", "Number of queries in this database that have been canceled due to pinned buffers")
 	statDatabaseConflictsDeadlockDesc   = statDatabaseConflictsDesc("confl_deadlock", "Number of queries in this database that have been canceled due to deadlocks")
+	// confl_active_logicalslot exists since PostgreSQL 16.
+	statDatabaseConflictsActiveLogicalslotDesc = statDatabaseConflictsDesc("confl_active_logicalslot", "Number of uses of logical slots in this database that have been canceled due to old snapshots or too low a wal_level on the primary")
 
-	statDatabaseConflictsQuery = `SELECT
-		datid,
-		datname,
-		confl_tablespace,
-		confl_lock,
-		confl_snapshot,
-		confl_bufferpin,
-		confl_deadlock
-	FROM pg_stat_database_conflicts`
+	statDatabaseConflictsColumns = []struct {
+		name string
+		desc *prometheus.Desc
+	}{
+		{"confl_tablespace", statDatabaseConflictsTablespaceDesc},
+		{"confl_lock", statDatabaseConflictsLockDesc},
+		{"confl_snapshot", statDatabaseConflictsSnapshotDesc},
+		{"confl_bufferpin", statDatabaseConflictsBufferpinDesc},
+		{"confl_deadlock", statDatabaseConflictsDeadlockDesc},
+		{"confl_active_logicalslot", statDatabaseConflictsActiveLogicalslotDesc},
+	}
 )
 
+// statDatabaseConflictsColumnCount returns how many of statDatabaseConflictsColumns
+// the server's pg_stat_database_conflicts has.
+func statDatabaseConflictsColumnCount(version semver.Version) int {
+	if version.GTE(semver.MustParse("16.0.0")) {
+		return len(statDatabaseConflictsColumns)
+	}
+	return len(statDatabaseConflictsColumns) - 1
+}
+
+func statDatabaseConflictsQuery(columnCount int) string {
+	names := []string{"datid", "datname"}
+	for _, c := range statDatabaseConflictsColumns[:columnCount] {
+		names = append(names, c.name)
+	}
+	return "SELECT " + strings.Join(names, ", ") + " FROM pg_stat_database_conflicts"
+}
+
 func (PGStatDatabaseConflictsCollector) Update(ctx context.Context, instance *instance, ch chan<- prometheus.Metric) error {
-	rows, err := instance.getDB().QueryContext(ctx, statDatabaseConflictsQuery)
+	columns := statDatabaseConflictsColumns[:statDatabaseConflictsColumnCount(instance.version)]
+	rows, err := instance.getDB().QueryContext(ctx, statDatabaseConflictsQuery(len(columns)))
 	if err != nil {
 		return err
 	}
@@ -66,13 +90,17 @@ func (PGStatDatabaseConflictsCollector) Update(ctx context.Context, instance *in
 
 	type row struct {
 		datid, datname string
-		values         [5]sql.NullInt64
+		values         []sql.NullInt64
 	}
 	var all []row
 	for rows.Next() {
 		var datid, datname sql.NullString
-		var r row
-		if err := rows.Scan(&datid, &datname, &r.values[0], &r.values[1], &r.values[2], &r.values[3], &r.values[4]); err != nil {
+		r := row{values: make([]sql.NullInt64, len(columns))}
+		dest := []any{&datid, &datname}
+		for i := range r.values {
+			dest = append(dest, &r.values[i])
+		}
+		if err := rows.Scan(dest...); err != nil {
 			return err
 		}
 		if !datid.Valid || !datname.Valid {
@@ -86,19 +114,12 @@ func (PGStatDatabaseConflictsCollector) Update(ctx context.Context, instance *in
 		return err
 	}
 
-	descs := [5]*prometheus.Desc{
-		statDatabaseConflictsTablespaceDesc,
-		statDatabaseConflictsLockDesc,
-		statDatabaseConflictsSnapshotDesc,
-		statDatabaseConflictsBufferpinDesc,
-		statDatabaseConflictsDeadlockDesc,
-	}
 	for _, r := range all {
-		for i, d := range descs {
+		for i, c := range columns {
 			if !r.values[i].Valid {
 				continue
 			}
-			ch <- prometheus.MustNewConstMetric(d, prometheus.CounterValue,
+			ch <- prometheus.MustNewConstMetric(c.desc, prometheus.CounterValue,
 				int64CounterValue(r.values[i], instance.wrapLargeCounters), r.datid, r.datname)
 		}
 	}

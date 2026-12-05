@@ -247,7 +247,7 @@ This will build the docker image as `prometheuscommunity/postgres_exporter:${bra
   Exclude Go, process, and `postgres_exporter_build_info` metrics. PostgreSQL scrape-status and configuration-reload metrics remain available. Default is `false`.
 
 * `disable-default-metrics`
-  Use only metrics supplied from `queries.yaml` via `--extend.query-path`.  Default is `false`.
+  Do not export the legacy `pg_static` metric. It does not turn off native collectors; use `--no-collector.<name>` for those. Default is `false`.
 
 * `auto-discover-databases` (DEPRECATED)
   Whether to discover the databases on a server dynamically.  Default is `false`.

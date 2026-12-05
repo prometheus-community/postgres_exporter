@@ -1,6 +1,10 @@
 ## main / (unreleased)
 
-* [CHANGE] Move the `pg_stat_database_conflicts_*` metrics from the legacy exporter path to a native `stat_database_conflicts` collector (enabled by default). Metric names, labels and help text are unchanged. The collector is controlled by `--[no-]collector.stat_database_conflicts` instead of `--disable-default-metrics`, and, like other native collectors, does not apply `--metric-prefix`. Counters are now wrapped at `2^53` unless `--no-wrap-large-counters` is set.
+* [CHANGE] Move the `pg_stat_database_conflicts_*` metrics from the legacy exporter path to a native `stat_database_conflicts` collector (enabled by default). Metric names, types and help text are unchanged, and on PostgreSQL 16+ `pg_stat_database_conflicts_confl_active_logicalslot` is still exported. Other differences:
+  * The metrics keep the `datid` and `datname` labels but lose the `server` label and any `--constantLabels` labels.
+  * With several DSNs, only the first one is reported, like every other server-scoped native collector. Previously each configured DSN was reported, with or without `--auto-discover-databases`.
+  * The collector is controlled by `--[no-]collector.stat_database_conflicts` instead of `--disable-default-metrics`, and does not apply `--metric-prefix`.
+  * Counters are wrapped at `2^53` unless `--no-wrap-large-counters` is set.
 * [BUGFIX] Log only allowlisted DSN parameters (`host`, `hostaddr`, `port`, `user`, `dbname`, `service`, `application_name` and `sslmode`) in logged DSNs and redacted errors. Previously every other parameter was logged, including `sslkey`, which holds a PEM private key when `sslinline=true`, by @sysadmind in https://github.com/prometheus-community/postgres_exporter/pull/1466
 * [BUGFIX] Redact the password of a `/probe` target in log lines. The `target` log field now holds the normalized DSN, by @hpedrorodrigues in https://github.com/prometheus-community/postgres_exporter/pull/1484
 

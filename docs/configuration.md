@@ -163,5 +163,5 @@ These remain for backward compatibility but shouldn't be used in new deployments
 
 - `--auto-discover-databases`, `--exclude-databases`, `--include-databases` — dynamically discovers and scrapes every database on a server. Prefer explicitly listing DSNs.
 - `--extend.query-path` — custom queries defined in a YAML file (see `queries.yaml` for the format), for metrics not covered by a built-in collector.
-- `--disable-default-metrics` — turns off every built-in collector, leaving only `--extend.query-path` queries. Mainly useful for unsupported PostgreSQL variants (e.g. Greenplum) or very old versions.
+- `--disable-default-metrics` — turns off the legacy `pg_static` metric (and the low-version warning). Native collectors are not affected; turn them off with `--no-collector.<name>`. `--extend.query-path` queries still run.
 - `--constantLabels` — static `label=value` pairs applied to every metric.

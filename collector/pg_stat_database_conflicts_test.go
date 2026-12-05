@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/blang/semver/v4"
 	"github.com/prometheus/client_golang/prometheus"
 	dto "github.com/prometheus/client_model/go"
 	"github.com/smartystreets/goconvey/convey"
@@ -40,12 +41,14 @@ func TestPGStatDatabaseConflictsCollector(t *testing.T) {
 	}
 	defer db.Close()
 
-	inst := &instance{db: db}
+	inst := &instance{db: db, version: semver.MustParse("15.0.0")}
 
 	rows := sqlmock.NewRows(statDatabaseConflictsTestColumns).
 		AddRow("1", "postgres", 1, 2, 3, 4, 5).
 		AddRow("2", "template1", 0, 0, 0, 0, 0)
-	mock.ExpectQuery(sanitizeQuery(statDatabaseConflictsQuery)).WillReturnRows(rows)
+	mock.ExpectQuery(sanitizeQuery(
+		"SELECT datid, datname, confl_tablespace, confl_lock, confl_snapshot, confl_bufferpin, confl_deadlock FROM pg_stat_database_conflicts",
+	)).WillReturnRows(rows)
 
 	ch := make(chan prometheus.Metric)
 	go func() {
@@ -81,14 +84,51 @@ func TestPGStatDatabaseConflictsCollector(t *testing.T) {
 	}
 }
 
+func TestPGStatDatabaseConflictsCollectorPG16(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("Error opening a stub db connection: %s", err)
+	}
+	defer db.Close()
+
+	inst := &instance{db: db, version: semver.MustParse("16.0.0")}
+
+	rows := sqlmock.NewRows(append(statDatabaseConflictsTestColumns, "confl_active_logicalslot")).
+		AddRow("1", "postgres", 1, 2, 3, 4, 5, 6)
+	mock.ExpectQuery(sanitizeQuery(
+		"SELECT datid, datname, confl_tablespace, confl_lock, confl_snapshot, confl_bufferpin, confl_deadlock, confl_active_logicalslot FROM pg_stat_database_conflicts",
+	)).WillReturnRows(rows)
+
+	ch := make(chan prometheus.Metric)
+	go func() {
+		defer close(ch)
+		c := PGStatDatabaseConflictsCollector{}
+		if err := c.Update(context.Background(), inst, ch); err != nil {
+			t.Errorf("Error calling PGStatDatabaseConflictsCollector.Update: %s", err)
+		}
+	}()
+
+	pg := labelMap{"datid": "1", "datname": "postgres"}
+	convey.Convey("Metrics comparison", t, func() {
+		for i := 1; i <= 6; i++ {
+			m := readMetric(<-ch)
+			convey.So(MetricResult{labels: pg, metricType: dto.MetricType_COUNTER, value: float64(i)}, convey.ShouldResemble, m)
+		}
+	})
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("there were unfulfilled exceptions: %s", err)
+	}
+}
+
 // Metric names are public API: they must stay what the legacy exporter emitted.
 func TestPGStatDatabaseConflictsMetricNames(t *testing.T) {
 	for desc, name := range map[*prometheus.Desc]string{
-		statDatabaseConflictsTablespaceDesc: "pg_stat_database_conflicts_confl_tablespace",
-		statDatabaseConflictsLockDesc:       "pg_stat_database_conflicts_confl_lock",
-		statDatabaseConflictsSnapshotDesc:   "pg_stat_database_conflicts_confl_snapshot",
-		statDatabaseConflictsBufferpinDesc:  "pg_stat_database_conflicts_confl_bufferpin",
-		statDatabaseConflictsDeadlockDesc:   "pg_stat_database_conflicts_confl_deadlock",
+		statDatabaseConflictsTablespaceDesc:        "pg_stat_database_conflicts_confl_tablespace",
+		statDatabaseConflictsLockDesc:              "pg_stat_database_conflicts_confl_lock",
+		statDatabaseConflictsSnapshotDesc:          "pg_stat_database_conflicts_confl_snapshot",
+		statDatabaseConflictsBufferpinDesc:         "pg_stat_database_conflicts_confl_bufferpin",
+		statDatabaseConflictsDeadlockDesc:          "pg_stat_database_conflicts_confl_deadlock",
+		statDatabaseConflictsActiveLogicalslotDesc: "pg_stat_database_conflicts_confl_active_logicalslot",
 	} {
 		if got := desc.String(); !strings.Contains(got, `fqName: "`+name+`"`) {
 			t.Errorf("desc %s does not contain fqName %q", got, name)
