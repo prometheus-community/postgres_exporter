@@ -1,6 +1,7 @@
 ## main / (unreleased)
 
 * [BUGFIX] Keep the port of an IPv6 host in key=value DSNs. `host=::1 port=5432` was turned into the host `::1:5432`, by @cansentay in https://github.com/prometheus-community/postgres_exporter/pull/1493
+* [BUGFIX] Report `pg_replication_lag_seconds` as 0 on a caught-up replica whose WAL receive position is behind the replay position while its WAL receiver is streaming, which happens after the WAL receiver restarts on an idle cluster (#1434) by @sarankumar1325 in https://github.com/prometheus-community/postgres_exporter/pull/1440
 * [BUGFIX] Log only allowlisted DSN parameters (`host`, `hostaddr`, `port`, `user`, `dbname`, `service`, `application_name` and `sslmode`) in logged DSNs and redacted errors. Previously every other parameter was logged, including `sslkey`, which holds a PEM private key when `sslinline=true`, by @sysadmind in https://github.com/prometheus-community/postgres_exporter/pull/1466
 * [BUGFIX] Redact the password of a `/probe` target in log lines. The `target` log field now holds the normalized DSN, by @hpedrorodrigues in https://github.com/prometheus-community/postgres_exporter/pull/1484
 
