@@ -5,6 +5,7 @@
   * With several DSNs, only the first one is reported, like every other server-scoped native collector. Previously each configured DSN was reported, with or without `--auto-discover-databases`.
   * The collector is controlled by `--[no-]collector.stat_database_conflicts` instead of `--disable-default-metrics`, and does not apply `--metric-prefix`.
   * Counters are wrapped at `2^53` unless `--no-wrap-large-counters` is set.
+* [BUGFIX] Report `pg_replication_lag_seconds` as 0 on a caught-up replica whose WAL receive position is behind the replay position while its WAL receiver is streaming, which happens after the WAL receiver restarts on an idle cluster (#1434) by @sarankumar1325 in https://github.com/prometheus-community/postgres_exporter/pull/1440
 * [BUGFIX] Log only allowlisted DSN parameters (`host`, `hostaddr`, `port`, `user`, `dbname`, `service`, `application_name` and `sslmode`) in logged DSNs and redacted errors. Previously every other parameter was logged, including `sslkey`, which holds a PEM private key when `sslinline=true`, by @sysadmind in https://github.com/prometheus-community/postgres_exporter/pull/1466
 * [BUGFIX] Redact the password of a `/probe` target in log lines. The `target` log field now holds the normalized DSN, by @hpedrorodrigues in https://github.com/prometheus-community/postgres_exporter/pull/1484
 
