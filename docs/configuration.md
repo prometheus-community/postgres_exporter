@@ -106,7 +106,7 @@ Run `postgres_exporter --help` for the exact, current list of flags — new coll
 
 ## Selecting collectors per scrape
 
-A single scrape can be restricted to a subset of the enabled collectors with the `collect[]` and `exclude[]` URL parameters, on both `/metrics` and `/probe`. Use it to scrape an expensive collector such as `stat_statements` from a separate Prometheus job with a longer `scrape_interval`. Example for an exporter started with `--collector.stat_statements --collection-timeout=50s`:
+A single scrape can be restricted to a subset of the enabled collectors with the `collect[]` and `exclude[]` URL parameters, on both `/metrics` and `/probe`. Collectors are named as in their `--collector.<name>` flags. Use it to scrape an expensive collector such as `stat_statements` from a separate Prometheus job with a longer `scrape_interval`. Example for an exporter started with `--collector.stat_statements --collection-timeout=50s`:
 
 ```yaml
 scrape_configs:
@@ -125,11 +125,19 @@ scrape_configs:
       - targets: ['127.0.0.1:9187']
 ```
 
-- `collect[]` runs only the listed collectors and skips the legacy metrics, including `pg_up`. Naming an unknown collector, or one disabled by flags, fails the scrape with `400 Bad Request`.
-- `exclude[]` runs every other enabled collector, together with the legacy metrics. Unknown names are ignored with a warning and counted in `pg_scrape_exclude_unknown_collectors`, so a typo cannot take every metric of a target offline; alert on that metric being above 0.
-- The two parameters cannot be combined, and excluding every enabled collector is an error.
+- `collect[]` runs only the listed collectors and skips the legacy metrics, including `pg_up`. Naming an unknown collector, or one disabled by flags, fails the scrape with `400 Bad Request`. If PostgreSQL is unreachable, such a scrape still succeeds without PostgreSQL metrics, so alert on `pg_up` from the job that uses `exclude[]` or no filter.
+- `exclude[]` runs every other enabled collector, together with the legacy metrics. Unknown names are ignored with a warning and counted in `pg_scrape_exclude_unknown_collectors`, so that a collector renamed or removed in a later release cannot take every metric of a target offline. Alert on it to catch typos:
 
-`--collection-timeout` still applies to every scrape — see [Connecting](connecting.md#connection-timeout). The [main README](../README.md#selecting-collectors-per-scrape) covers the details.
+  ```yaml
+  - alert: PostgresExporterUnknownExcludedCollector
+    expr: pg_scrape_exclude_unknown_collectors > 0
+    for: 15m
+  ```
+
+- The two parameters cannot be combined, and excluding every enabled collector is an error.
+- On `/metrics`, the filter does not affect the exporter's own metrics (`go_*`, `process_*`, `postgres_exporter_*`).
+
+`--collection-timeout` still applies to every scrape — see [Connecting](connecting.md#connection-timeout).
 
 ## Common flags
 
