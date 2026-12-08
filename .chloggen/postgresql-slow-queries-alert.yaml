@@ -1,0 +1,10 @@
+change_type: breaking
+component: mixin
+note: "Fix `PostgreSQLSlowQueries` mixin alert to evaluate `max(pg_stat_activity_max_tx_duration)` instead of `avg(rate(...))` and exclude `autovacuum worker` backends."
+issues: [1397]
+subtext: |-
+  Previously, `rate()` kept `PostgreSQLSlowQueries` silent during sustained
+  long-running transactions. After upgrading the mixin rules, databases with
+  existing non-autovacuum transactions open longer than 2 minutes (for at least
+  2 minutes) will start firing `PostgreSQLSlowQueries`. The alert summary and
+  description annotations were also updated to reflect transaction age.
