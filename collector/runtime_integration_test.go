@@ -17,7 +17,6 @@ package collector
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"testing"
 	"time"
@@ -28,12 +27,16 @@ import (
 )
 
 type sleepCollector struct {
-	seconds int
+	duration time.Duration
 }
 
-func (c sleepCollector) Update(ctx context.Context, instance *instance, ch chan<- prometheus.Metric) error {
-	_, err := instance.getDB().ExecContext(ctx, fmt.Sprintf("SELECT pg_sleep(%d)", c.seconds))
-	return err
+func (c sleepCollector) Update(ctx context.Context, _ *instance, _ chan<- prometheus.Metric) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(c.duration):
+		return nil
+	}
 }
 
 func TestRuntimeFilteredCollectorsWithTimeoutCutsOffNativeCollector(t *testing.T) {
@@ -56,7 +59,7 @@ func TestRuntimeFilteredCollectorsWithTimeoutCutsOffNativeCollector(t *testing.T
 	defer runtime.Close()
 
 	const slow = "test_slow"
-	runtime.postgresCollector.Collectors[slow] = sleepCollector{seconds: 3}
+	runtime.postgresCollector.Collectors[slow] = sleepCollector{duration: 3 * time.Second}
 	runtime.collectorStates[slow] = true
 
 	collectors, err := runtime.FilteredCollectorsWithTimeout([]string{slow, config.CollectorSettings}, nil, time.Second)
