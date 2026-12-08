@@ -61,6 +61,10 @@ scrape_configs:
         replacement: 127.0.0.1:9116  # The postgres exporter's real hostname:port.
 ```
 
+## Selecting collectors per scrape
+
+`/metrics` and `/probe` accept `collect[]` and `exclude[]` URL parameters to restrict a scrape to a subset of the enabled collectors, for example to scrape `stat_statements` from a separate job with a longer interval. See [Selecting collectors per scrape](docs/configuration.md#selecting-collectors-per-scrape).
+
 ## Configuration File
 
 The configuration file controls the behavior of the exporter. It can be set using the `--config.file` command line flag and defaults to `postgres_exporter.yml`. Set `--config.file=""` to run without a configuration file.
