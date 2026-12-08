@@ -16,6 +16,7 @@ package main
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/alecthomas/kingpin/v2"
 )
@@ -38,4 +39,31 @@ func TestRemovedEnvVarsHaveNoEffect(t *testing.T) {
 	if *got != "pg" {
 		t.Fatalf("metric-prefix = %q, want default %q", *got, "pg")
 	}
+}
+
+func TestParseCollectionTimeout(t *testing.T) {
+	t.Run("valid duration", func(t *testing.T) {
+		got, err := parseCollectionTimeout("30s")
+		if err != nil {
+			t.Fatalf("parseCollectionTimeout() error = %v", err)
+		}
+		if want := 30 * time.Second; got != want {
+			t.Fatalf("parseCollectionTimeout() = %v, want %v", got, want)
+		}
+	})
+
+	t.Run("invalid duration", func(t *testing.T) {
+		const input = "not-a-duration"
+
+		got, err := parseCollectionTimeout(input)
+		if err == nil {
+			t.Fatal("parseCollectionTimeout() error = nil, want error")
+		}
+		if got != 0 {
+			t.Fatalf("parseCollectionTimeout() = %v, want 0", got)
+		}
+		if want := `invalid collection timeout "not-a-duration"`; !strings.Contains(err.Error(), want) {
+			t.Fatalf("parseCollectionTimeout() error = %q, want it to contain %q", err, want)
+		}
+	})
 }
