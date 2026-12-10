@@ -16,8 +16,11 @@ package collector
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"log/slog"
+	"strings"
 
+	"github.com/blang/semver/v4"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
@@ -160,40 +163,77 @@ var (
 		[]string{"datname", "schemaname", "relname"},
 		prometheus.Labels{},
 	)
-
-	statUserTablesQuery = `SELECT
-		current_database() datname,
-		schemaname,
-		relname,
-		seq_scan,
-		seq_tup_read,
-		idx_scan,
-		idx_tup_fetch,
-		n_tup_ins,
-		n_tup_upd,
-		n_tup_del,
-		n_tup_hot_upd,
-		n_live_tup,
-		n_dead_tup,
-		n_mod_since_analyze,
-		COALESCE(last_vacuum, '1970-01-01Z') as last_vacuum,
-		COALESCE(last_autovacuum, '1970-01-01Z') as last_autovacuum,
-		COALESCE(last_analyze, '1970-01-01Z') as last_analyze,
-		COALESCE(last_autoanalyze, '1970-01-01Z') as last_autoanalyze,
-		vacuum_count,
-		autovacuum_count,
-		analyze_count,
-		autoanalyze_count,
-		pg_indexes_size(relid) as indexes_size,
-		pg_table_size(relid) as table_size
-	FROM
-		pg_stat_user_tables`
+	statUserTablesTotalVacuumTime = prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, userTableSubsystem, "total_vacuum_time_seconds_total"),
+		"Total time this table has been manually vacuumed, in seconds (not counting VACUUM FULL). This includes time spent sleeping due to cost-based delays",
+		[]string{"datname", "schemaname", "relname"},
+		prometheus.Labels{},
+	)
+	statUserTablesTotalAutovacuumTime = prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, userTableSubsystem, "total_autovacuum_time_seconds_total"),
+		"Total time this table has been vacuumed by the autovacuum daemon, in seconds. This includes time spent sleeping due to cost-based delays",
+		[]string{"datname", "schemaname", "relname"},
+		prometheus.Labels{},
+	)
+	statUserTablesTotalAnalyzeTime = prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, userTableSubsystem, "total_analyze_time_seconds_total"),
+		"Total time this table has been manually analyzed, in seconds",
+		[]string{"datname", "schemaname", "relname"},
+		prometheus.Labels{},
+	)
+	statUserTablesTotalAutoanalyzeTime = prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, userTableSubsystem, "total_autoanalyze_time_seconds_total"),
+		"Total time this table has been analyzed by the autovacuum daemon, in seconds",
+		[]string{"datname", "schemaname", "relname"},
+		prometheus.Labels{},
+	)
 )
+
+func statUserTablesQuery(columns []string) string {
+	return fmt.Sprintf("SELECT %s FROM pg_stat_user_tables", strings.Join(columns, ","))
+}
 
 func (c *PGStatUserTablesCollector) Update(ctx context.Context, instance *instance, ch chan<- prometheus.Metric) error {
 	db := instance.getDB()
-	rows, err := db.QueryContext(ctx,
-		statUserTablesQuery)
+
+	columns := []string{
+		"current_database() datname",
+		"schemaname",
+		"relname",
+		"seq_scan",
+		"seq_tup_read",
+		"idx_scan",
+		"idx_tup_fetch",
+		"n_tup_ins",
+		"n_tup_upd",
+		"n_tup_del",
+		"n_tup_hot_upd",
+		"n_live_tup",
+		"n_dead_tup",
+		"n_mod_since_analyze",
+		"COALESCE(last_vacuum, '1970-01-01Z') as last_vacuum",
+		"COALESCE(last_autovacuum, '1970-01-01Z') as last_autovacuum",
+		"COALESCE(last_analyze, '1970-01-01Z') as last_analyze",
+		"COALESCE(last_autoanalyze, '1970-01-01Z') as last_autoanalyze",
+		"vacuum_count",
+		"autovacuum_count",
+		"analyze_count",
+		"autoanalyze_count",
+		"pg_indexes_size(relid) as indexes_size",
+		"pg_table_size(relid) as table_size",
+	}
+
+	totalTimeAvail := instance.version.GTE(semver.MustParse("18.0.0"))
+	if totalTimeAvail {
+		columns = append(columns,
+			"total_vacuum_time",
+			"total_autovacuum_time",
+			"total_analyze_time",
+			"total_autoanalyze_time",
+		)
+	}
+
+	rows, err := db.QueryContext(ctx, statUserTablesQuery(columns))
 
 	if err != nil {
 		return err
@@ -205,8 +245,20 @@ func (c *PGStatUserTablesCollector) Update(ctx context.Context, instance *instan
 		var seqScan, seqTupRead, idxScan, idxTupFetch, nTupIns, nTupUpd, nTupDel, nTupHotUpd, nLiveTup, nDeadTup,
 			nModSinceAnalyze, vacuumCount, autovacuumCount, analyzeCount, autoanalyzeCount, indexSize, tableSize sql.NullInt64
 		var lastVacuum, lastAutovacuum, lastAnalyze, lastAutoanalyze sql.NullTime
+		var totalVacuumTime, totalAutovacuumTime, totalAnalyzeTime, totalAutoanalyzeTime sql.NullFloat64
 
-		if err := rows.Scan(&datname, &schemaname, &relname, &seqScan, &seqTupRead, &idxScan, &idxTupFetch, &nTupIns, &nTupUpd, &nTupDel, &nTupHotUpd, &nLiveTup, &nDeadTup, &nModSinceAnalyze, &lastVacuum, &lastAutovacuum, &lastAnalyze, &lastAutoanalyze, &vacuumCount, &autovacuumCount, &analyzeCount, &autoanalyzeCount, &indexSize, &tableSize); err != nil {
+		scanDest := []any{
+			&datname, &schemaname, &relname, &seqScan, &seqTupRead, &idxScan, &idxTupFetch,
+			&nTupIns, &nTupUpd, &nTupDel, &nTupHotUpd, &nLiveTup, &nDeadTup, &nModSinceAnalyze,
+			&lastVacuum, &lastAutovacuum, &lastAnalyze, &lastAutoanalyze,
+			&vacuumCount, &autovacuumCount, &analyzeCount, &autoanalyzeCount,
+			&indexSize, &tableSize,
+		}
+		if totalTimeAvail {
+			scanDest = append(scanDest, &totalVacuumTime, &totalAutovacuumTime, &totalAnalyzeTime, &totalAutoanalyzeTime)
+		}
+
+		if err := rows.Scan(scanDest...); err != nil {
 			return err
 		}
 
@@ -417,6 +469,25 @@ func (c *PGStatUserTablesCollector) Update(ctx context.Context, instance *instan
 			tableSizeMetric,
 			datnameLabel, schemanameLabel, relnameLabel,
 		)
+
+		if totalTimeAvail {
+			for _, m := range []struct {
+				desc  *prometheus.Desc
+				value sql.NullFloat64
+			}{
+				{statUserTablesTotalVacuumTime, totalVacuumTime},
+				{statUserTablesTotalAutovacuumTime, totalAutovacuumTime},
+				{statUserTablesTotalAnalyzeTime, totalAnalyzeTime},
+				{statUserTablesTotalAutoanalyzeTime, totalAutoanalyzeTime},
+			} {
+				ch <- prometheus.MustNewConstMetric(
+					m.desc,
+					prometheus.CounterValue,
+					m.value.Float64/1000.0,
+					datnameLabel, schemanameLabel, relnameLabel,
+				)
+			}
+		}
 	}
 
 	return rows.Err()
