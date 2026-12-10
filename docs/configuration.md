@@ -31,6 +31,7 @@ The long_running_transactions collector can be customized with the `--collector.
 |---|---|---|
 | `stat_database` | enabled | Per-database counters: commits and rollbacks, blocks read from disk vs. found in shared buffers (cache hit ratio), tuples returned/fetched/inserted/updated/deleted, conflicts, deadlocks, temp files and bytes, and I/O timings. The workhorse collector. From `pg_stat_database`. |
 | `stat_database_conflicts` | enabled | Per-database count of queries canceled by recovery conflicts (dropped tablespaces, lock timeouts, old snapshots, pinned buffers, deadlocks). Only non-zero on standby servers. From `pg_stat_database_conflicts`. |
+| `version` | enabled | The `pg_static` metric: constant 1 with the full `version()` string and the parsed `short_version` as labels. |
 | `database` | enabled | Per-database on-disk size and connection limit. Note that it calls `pg_database_size()` once per database on every scrape, which gets expensive with many or very large databases. |
 | `stat_user_tables` | enabled | Per-table: sequential vs. index scans, rows inserted/updated/deleted, live and dead tuple counts, rows modified since last analyze, last vacuum/analyze times and counts, and table and index size. How you find missing indexes and tables that aren't being vacuumed. From `pg_stat_user_tables`. |
 | `statio_user_tables` | enabled | Per-table block I/O: heap, index, and TOAST blocks read from disk vs. served from shared buffers. From `pg_statio_user_tables`. |
@@ -105,6 +106,41 @@ Collectors fail independently: if one errors — a missing extension, an unsuppo
 
 Run `postgres_exporter --help` for the exact, current list of flags — new collectors are added over time and these tables can drift.
 
+## Selecting collectors per scrape
+
+A single scrape can be restricted to a subset of the enabled collectors with the `collect[]` and `exclude[]` URL parameters, on both `/metrics` and `/probe`. Collectors are named as in their `--collector.<name>` flags. Use it to scrape an expensive collector such as `stat_statements` from a separate Prometheus job with a longer `scrape_interval`. Example for an exporter started with `--collector.stat_statements --collection-timeout=50s`:
+
+```yaml
+scrape_configs:
+  - job_name: 'postgres'
+    scrape_interval: 30s
+    params:
+      exclude[]: [stat_statements]
+    static_configs:
+      - targets: ['127.0.0.1:9187']
+  - job_name: 'postgres_stat_statements'
+    scrape_interval: 5m
+    scrape_timeout: 1m
+    params:
+      collect[]: [stat_statements]
+    static_configs:
+      - targets: ['127.0.0.1:9187']
+```
+
+- `collect[]` runs only the listed collectors and skips the legacy metrics, including `pg_up`. Naming an unknown collector, or one disabled by flags, fails the scrape with `400 Bad Request`. If PostgreSQL is unreachable, such a scrape still succeeds without PostgreSQL metrics, so alert on `pg_up` from the job that uses `exclude[]` or no filter.
+- `exclude[]` runs every other enabled collector, together with the legacy metrics. Unknown names are ignored with a warning and counted in `pg_scrape_exclude_unknown_collectors`, so that a collector renamed or removed in a later release cannot take every metric of a target offline. Alert on it to catch typos:
+
+  ```yaml
+  - alert: PostgresExporterUnknownExcludedCollector
+    expr: pg_scrape_exclude_unknown_collectors > 0
+    for: 15m
+  ```
+
+- The two parameters cannot be combined, and excluding every enabled collector is an error.
+- On `/metrics`, the filter does not affect the exporter's own metrics (`go_*`, `process_*`, `postgres_exporter_*`).
+
+`--collection-timeout` still applies to every scrape — see [Connecting](connecting.md#connection-timeout).
+
 ## Common flags
 
 Flags specific to this exporter:
@@ -163,5 +199,5 @@ These remain for backward compatibility but shouldn't be used in new deployments
 
 - `--auto-discover-databases`, `--exclude-databases`, `--include-databases` — dynamically discovers and scrapes every database on a server. Prefer explicitly listing DSNs.
 - `--extend.query-path` — custom queries defined in a YAML file (see `queries.yaml` for the format), for metrics not covered by a built-in collector.
-- `--disable-default-metrics` — turns off the legacy `pg_static` metric (and the low-version warning). Native collectors are not affected; turn them off with `--no-collector.<name>`. `--extend.query-path` queries still run.
+- `--disable-default-metrics` — turns off the low-version warning. Native collectors are not affected; turn them off with `--no-collector.<name>`. `--extend.query-path` queries still run.
 - `--constantLabels` — static `label=value` pairs applied to every metric.

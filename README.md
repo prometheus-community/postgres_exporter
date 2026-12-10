@@ -61,6 +61,10 @@ scrape_configs:
         replacement: 127.0.0.1:9116  # The postgres exporter's real hostname:port.
 ```
 
+## Selecting collectors per scrape
+
+`/metrics` and `/probe` accept `collect[]` and `exclude[]` URL parameters to restrict a scrape to a subset of the enabled collectors, for example to scrape `stat_statements` from a separate job with a longer interval. See [Selecting collectors per scrape](docs/configuration.md#selecting-collectors-per-scrape).
+
 ## Configuration File
 
 The configuration file controls the behavior of the exporter. It can be set using the `--config.file` command line flag and defaults to `postgres_exporter.yml`. Set `--config.file=""` to run without a configuration file.
@@ -218,6 +222,9 @@ This will build the docker image as `prometheuscommunity/postgres_exporter:${bra
 * `[no-]collector.statio_user_tables`
   Enable the `statio_user_tables` collector (default: enabled).
 
+* `[no-]collector.version`
+  Enable the `version` collector, which exports `pg_static` (default: enabled).
+
 * `[no-]collector.wal`
   Enable the `wal` collector (default: enabled).
 
@@ -247,7 +254,7 @@ This will build the docker image as `prometheuscommunity/postgres_exporter:${bra
   Exclude Go, process, and `postgres_exporter_build_info` metrics. PostgreSQL scrape-status and configuration-reload metrics remain available. Default is `false`.
 
 * `disable-default-metrics`
-  Do not export the legacy `pg_static` metric. It does not turn off native collectors; use `--no-collector.<name>` for those. Default is `false`.
+  Do not log a warning about unsupported PostgreSQL versions. It does not turn off native collectors; use `--no-collector.<name>` for those. Default is `false`.
 
 * `auto-discover-databases` (DEPRECATED)
   Whether to discover the databases on a server dynamically.  Default is `false`.
