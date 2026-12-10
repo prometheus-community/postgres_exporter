@@ -22,7 +22,7 @@ import (
 	"github.com/prometheus-community/postgres_exporter/config"
 )
 
-func handleProbe(logger *slog.Logger, authHandler *config.Handler, baseConfig config.Config) http.HandlerFunc {
+func handleProbe(logger *slog.Logger, authHandler *config.Handler, baseConfig config.Config, timeouts scrapeTimeouts) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		conf := authHandler.GetAuthConfig()
@@ -63,6 +63,7 @@ func handleProbe(logger *slog.Logger, authHandler *config.Handler, baseConfig co
 		// Copy process-level config before setting the per-request target DSN.
 		probeConfig := baseConfig
 		probeConfig.DataSourceNames = []string{dsn.GetConnectionString()}
+		probeConfig.CollectionTimeout = timeouts.limit(r, baseConfig.CollectionTimeout)
 		validatedConfig, err := probeConfig.Validate()
 		if err != nil {
 			logger.Error("invalid probe config", "err", err)
