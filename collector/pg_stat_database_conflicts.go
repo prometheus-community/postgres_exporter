@@ -42,13 +42,13 @@ func statDatabaseConflictsDesc(name, help string) *prometheus.Desc {
 }
 
 var (
-	statDatabaseConflictsTablespaceDesc = statDatabaseConflictsDesc("confl_tablespace", "Number of queries in this database that have been canceled due to dropped tablespaces")
-	statDatabaseConflictsLockDesc       = statDatabaseConflictsDesc("confl_lock", "Number of queries in this database that have been canceled due to lock timeouts")
-	statDatabaseConflictsSnapshotDesc   = statDatabaseConflictsDesc("confl_snapshot", "Number of queries in this database that have been canceled due to old snapshots")
-	statDatabaseConflictsBufferpinDesc  = statDatabaseConflictsDesc("confl_bufferpin", "Number of queries in this database that have been canceled due to pinned buffers")
-	statDatabaseConflictsDeadlockDesc   = statDatabaseConflictsDesc("confl_deadlock", "Number of queries in this database that have been canceled due to deadlocks")
+	statDatabaseConflictsTablespaceDesc = statDatabaseConflictsDesc("tablespace_total", "Number of queries in this database that have been canceled due to dropped tablespaces")
+	statDatabaseConflictsLockDesc       = statDatabaseConflictsDesc("lock_total", "Number of queries in this database that have been canceled due to lock timeouts")
+	statDatabaseConflictsSnapshotDesc   = statDatabaseConflictsDesc("snapshot_total", "Number of queries in this database that have been canceled due to old snapshots")
+	statDatabaseConflictsBufferpinDesc  = statDatabaseConflictsDesc("bufferpin_total", "Number of queries in this database that have been canceled due to pinned buffers")
+	statDatabaseConflictsDeadlockDesc   = statDatabaseConflictsDesc("deadlock_total", "Number of queries in this database that have been canceled due to deadlocks")
 	// confl_active_logicalslot exists since PostgreSQL 16.
-	statDatabaseConflictsActiveLogicalslotDesc = statDatabaseConflictsDesc("confl_active_logicalslot", "Number of uses of logical slots in this database that have been canceled due to old snapshots or too low a wal_level on the primary")
+	statDatabaseConflictsActiveLogicalslotDesc = statDatabaseConflictsDesc("active_logicalslot_total", "Number of uses of logical slots in this database that have been canceled due to old snapshots or too low a wal_level on the primary")
 
 	statDatabaseConflictsColumns = []struct {
 		name string

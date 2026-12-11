@@ -120,15 +120,15 @@ func TestPGStatDatabaseConflictsCollectorPG16(t *testing.T) {
 	}
 }
 
-// Metric names are public API: they must stay what the legacy exporter emitted.
+// Metric names are public API.
 func TestPGStatDatabaseConflictsMetricNames(t *testing.T) {
 	for desc, name := range map[*prometheus.Desc]string{
-		statDatabaseConflictsTablespaceDesc:        "pg_stat_database_conflicts_confl_tablespace",
-		statDatabaseConflictsLockDesc:              "pg_stat_database_conflicts_confl_lock",
-		statDatabaseConflictsSnapshotDesc:          "pg_stat_database_conflicts_confl_snapshot",
-		statDatabaseConflictsBufferpinDesc:         "pg_stat_database_conflicts_confl_bufferpin",
-		statDatabaseConflictsDeadlockDesc:          "pg_stat_database_conflicts_confl_deadlock",
-		statDatabaseConflictsActiveLogicalslotDesc: "pg_stat_database_conflicts_confl_active_logicalslot",
+		statDatabaseConflictsTablespaceDesc:        "pg_stat_database_conflicts_tablespace_total",
+		statDatabaseConflictsLockDesc:              "pg_stat_database_conflicts_lock_total",
+		statDatabaseConflictsSnapshotDesc:          "pg_stat_database_conflicts_snapshot_total",
+		statDatabaseConflictsBufferpinDesc:         "pg_stat_database_conflicts_bufferpin_total",
+		statDatabaseConflictsDeadlockDesc:          "pg_stat_database_conflicts_deadlock_total",
+		statDatabaseConflictsActiveLogicalslotDesc: "pg_stat_database_conflicts_active_logicalslot_total",
 	} {
 		if got := desc.String(); !strings.Contains(got, `fqName: "`+name+`"`) {
 			t.Errorf("desc %s does not contain fqName %q", got, name)

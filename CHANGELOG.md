@@ -9,7 +9,8 @@ and alerts that rely on the old series or labels, and use
 `--no-collector.version` to disable it.
 
 * [CHANGE] Move `pg_static` from the legacy exporter to the default-enabled `version` collector. Previously, it was emitted per configured data source with legacy labels. After upgrading, it is emitted once for the first configured data source without those labels.
-* [CHANGE] Move the `pg_stat_database_conflicts_*` metrics from the legacy exporter path to a native `stat_database_conflicts` collector (enabled by default). Metric names, types and help text are unchanged, and on PostgreSQL 16+ `pg_stat_database_conflicts_confl_active_logicalslot` is still exported. Other differences:
+* [CHANGE] Move the `pg_stat_database_conflicts_*` metrics from the legacy exporter path to a native `stat_database_conflicts` collector (enabled by default). Update dashboards and alerts for these differences:
+  * The metrics are renamed to follow the Prometheus naming conventions, from `pg_stat_database_conflicts_confl_<name>` to `pg_stat_database_conflicts_<name>_total`, where `<name>` is `tablespace`, `lock`, `snapshot`, `bufferpin`, `deadlock` or, on PostgreSQL 16+, `active_logicalslot`. The old names are no longer exported.
   * The metrics keep the `datid` and `datname` labels but lose the `server` label and any `--constantLabels` labels.
   * With several DSNs, only the first one is reported, like every other server-scoped native collector. Previously each configured DSN was reported, with or without `--auto-discover-databases`.
   * The collector is controlled by `--[no-]collector.stat_database_conflicts` instead of `--disable-default-metrics`, and does not apply `--metric-prefix`.
