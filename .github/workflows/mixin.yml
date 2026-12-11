@@ -1,0 +1,29 @@
+---
+name: Mixin
+on:
+  pull_request:
+    paths:
+      - "postgres_mixin/**"
+      - ".github/workflows/mixin.yml"
+  push:
+    branches: [main, master, 'release-*']
+    paths:
+      - "postgres_mixin/**"
+      - ".github/workflows/mixin.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Mixin alert tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Jsonnet and promtool
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends jsonnet prometheus
+      - run: make -C postgres_mixin test
