@@ -20,7 +20,8 @@ build:
 	mixtool generate all mixin.libsonnet
 
 .PHONY: test
-test: build
+test:
+	jsonnet -S -e 'std.manifestYamlDoc((import "mixin.libsonnet").prometheusAlerts)' -o alerts.yaml
 	promtool test rules tests/*.test.yml
 
 clean:
