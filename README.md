@@ -138,6 +138,9 @@ This will build the docker image as `prometheuscommunity/postgres_exporter:${bra
 * `[no-]collector.aurora_stat_optimized_reads_cache`
   Enable the `aurora_stat_optimized_reads_cache` collector (default: disabled).
 
+* `[no-]collector.aurora_stat_system_waits`
+  Enable the `aurora_stat_system_waits` collector (default: disabled).
+
 * `[no-]collector.database`
   Enable the `database` collector (default: enabled).
 
@@ -224,6 +227,9 @@ This will build the docker image as `prometheuscommunity/postgres_exporter:${bra
 
 * `[no-]collector.statio_user_tables`
   Enable the `statio_user_tables` collector (default: enabled).
+
+* `[no-]collector.version`
+  Enable the `version` collector, which exports `pg_static` (default: enabled).
 
 * `[no-]collector.wal`
   Enable the `wal` collector (default: enabled).
