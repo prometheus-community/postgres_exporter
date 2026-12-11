@@ -1,0 +1,5 @@
+# HELP pg_locks_count Number of locks
+# TYPE pg_locks_count gauge
+pg_locks_count{datname="alpha",mode="sharelock"} 3
+pg_locks_count{datname="beta",mode="exclusivelock"} 7
+pg_locks_count{datname="delta",mode="rowsharelock"} 0
