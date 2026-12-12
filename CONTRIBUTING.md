@@ -80,10 +80,3 @@ below `<!-- next version -->` in `CHANGELOG.md` and removes consumed fragments.
 Review and commit both the changelog and fragment deletions. Keep the insertion
 marker for future releases. The generator is pinned in the local Makefile and
 does not change exporter runtime dependencies.
-
-## Changelog example
-
-See the [rendered example](.chloggen/examples/preview.md) and
-[preview instructions](.chloggen/examples/README.md). The illustrative entries
-are outside the pending-entry directory glob and are never included in normal
-releases.
