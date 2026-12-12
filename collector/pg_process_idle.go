@@ -35,17 +35,7 @@ func NewPGProcessIdleCollector(config collectorConfig) (Collector, error) {
 	return &PGProcessIdleCollector{log: config.logger}, nil
 }
 
-var pgProcessIdleSeconds = prometheus.NewDesc(
-	prometheus.BuildFQName(namespace, processIdleSubsystem, "seconds"),
-	"Idle time of server processes",
-	[]string{"state", "application_name"},
-	prometheus.Labels{},
-)
-
-func (PGProcessIdleCollector) Update(ctx context.Context, instance *instance, ch chan<- prometheus.Metric) error {
-	db := instance.getDB()
-	row := db.QueryRowContext(ctx,
-		`WITH
+const pgProcessIdleQuery = `WITH
 			metrics AS (
 				SELECT
 				state,
@@ -83,50 +73,67 @@ func (PGProcessIdleCollector) Update(ctx context.Context, instance *instance, ch
 			ARRAY_AGG(le) AS seconds,
 			ARRAY_AGG(bucket) AS seconds_bucket
 			FROM metrics JOIN buckets USING (state, application_name)
-			GROUP BY 1, 2, 3, 4;`)
+			GROUP BY 1, 2, 3, 4;`
 
-	var state sql.NullString
-	var applicationName sql.NullString
-	var secondsSum sql.NullFloat64
-	var secondsCount sql.NullInt64
-	var seconds []float64
-	var secondsBucket []int64
+var pgProcessIdleSeconds = prometheus.NewDesc(
+	prometheus.BuildFQName(namespace, processIdleSubsystem, "seconds"),
+	"Idle time of server processes",
+	[]string{"state", "application_name"},
+	prometheus.Labels{},
+)
 
-	err := row.Scan(&state, &applicationName, &secondsSum, &secondsCount, pq.Array(&seconds), pq.Array(&secondsBucket))
+func (PGProcessIdleCollector) Update(ctx context.Context, instance *instance, ch chan<- prometheus.Metric) error {
+	db := instance.getDB()
+	rows, err := db.QueryContext(ctx, pgProcessIdleQuery)
 	if err != nil {
 		return err
 	}
+	defer rows.Close()
 
-	var buckets = make(map[float64]uint64, len(seconds))
-	for i, second := range seconds {
-		if i >= len(secondsBucket) {
-			break
+	for rows.Next() {
+		var state sql.NullString
+		var applicationName sql.NullString
+		var secondsSum sql.NullFloat64
+		var secondsCount sql.NullInt64
+		var seconds []float64
+		var secondsBucket []int64
+
+		err := rows.Scan(&state, &applicationName, &secondsSum, &secondsCount, pq.Array(&seconds), pq.Array(&secondsBucket))
+		if err != nil {
+			return err
 		}
-		buckets[second] = uint64(secondsBucket[i])
-	}
 
-	stateLabel := "unknown"
-	if state.Valid {
-		stateLabel = state.String
-	}
+		var buckets = make(map[float64]uint64, len(seconds))
+		for i, second := range seconds {
+			if i >= len(secondsBucket) {
+				break
+			}
+			buckets[second] = uint64(secondsBucket[i])
+		}
 
-	applicationNameLabel := "unknown"
-	if applicationName.Valid {
-		applicationNameLabel = applicationName.String
-	}
+		stateLabel := "unknown"
+		if state.Valid {
+			stateLabel = state.String
+		}
 
-	var secondsCountMetric uint64
-	if secondsCount.Valid {
-		secondsCountMetric = uint64(secondsCount.Int64)
+		applicationNameLabel := "unknown"
+		if applicationName.Valid {
+			applicationNameLabel = applicationName.String
+		}
+
+		var secondsCountMetric uint64
+		if secondsCount.Valid {
+			secondsCountMetric = uint64(secondsCount.Int64)
+		}
+		secondsSumMetric := 0.0
+		if secondsSum.Valid {
+			secondsSumMetric = secondsSum.Float64
+		}
+		ch <- prometheus.MustNewConstHistogram(
+			pgProcessIdleSeconds,
+			secondsCountMetric, secondsSumMetric, buckets,
+			stateLabel, applicationNameLabel,
+		)
 	}
-	secondsSumMetric := 0.0
-	if secondsSum.Valid {
-		secondsSumMetric = secondsSum.Float64
-	}
-	ch <- prometheus.MustNewConstHistogram(
-		pgProcessIdleSeconds,
-		secondsCountMetric, secondsSumMetric, buckets,
-		stateLabel, applicationNameLabel,
-	)
-	return nil
+	return rows.Err()
 }
