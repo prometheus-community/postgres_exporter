@@ -16,7 +16,6 @@ package collector
 import (
 	"context"
 	"database/sql"
-	"strings"
 
 	"github.com/blang/semver/v4"
 	"github.com/prometheus/client_golang/prometheus"
@@ -32,57 +31,85 @@ func NewPGStatDatabaseConflictsCollector(collectorConfig) (Collector, error) {
 	return &PGStatDatabaseConflictsCollector{}, nil
 }
 
-func statDatabaseConflictsDesc(name, help string) *prometheus.Desc {
-	return prometheus.NewDesc(
-		prometheus.BuildFQName(namespace, statDatabaseConflictsSubsystem, name),
-		help,
+var (
+	statDatabaseConflictsTablespaceDesc = prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, statDatabaseConflictsSubsystem, "tablespace_total"),
+		"Number of queries in this database that have been canceled due to dropped tablespaces",
 		[]string{"datid", "datname"},
 		prometheus.Labels{},
 	)
-}
+	statDatabaseConflictsLockDesc = prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, statDatabaseConflictsSubsystem, "lock_total"),
+		"Number of queries in this database that have been canceled due to lock timeouts",
+		[]string{"datid", "datname"},
+		prometheus.Labels{},
+	)
+	statDatabaseConflictsSnapshotDesc = prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, statDatabaseConflictsSubsystem, "snapshot_total"),
+		"Number of queries in this database that have been canceled due to old snapshots",
+		[]string{"datid", "datname"},
+		prometheus.Labels{},
+	)
+	statDatabaseConflictsBufferpinDesc = prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, statDatabaseConflictsSubsystem, "bufferpin_total"),
+		"Number of queries in this database that have been canceled due to pinned buffers",
+		[]string{"datid", "datname"},
+		prometheus.Labels{},
+	)
+	statDatabaseConflictsDeadlockDesc = prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, statDatabaseConflictsSubsystem, "deadlock_total"),
+		"Number of queries in this database that have been canceled due to deadlocks",
+		[]string{"datid", "datname"},
+		prometheus.Labels{},
+	)
+	statDatabaseConflictsActiveLogicalslotDesc = prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, statDatabaseConflictsSubsystem, "active_logicalslot_total"),
+		"Number of uses of logical slots in this database that have been canceled due to old snapshots or too low a wal_level on the primary",
+		[]string{"datid", "datname"},
+		prometheus.Labels{},
+	)
 
-var (
-	statDatabaseConflictsTablespaceDesc = statDatabaseConflictsDesc("tablespace_total", "Number of queries in this database that have been canceled due to dropped tablespaces")
-	statDatabaseConflictsLockDesc       = statDatabaseConflictsDesc("lock_total", "Number of queries in this database that have been canceled due to lock timeouts")
-	statDatabaseConflictsSnapshotDesc   = statDatabaseConflictsDesc("snapshot_total", "Number of queries in this database that have been canceled due to old snapshots")
-	statDatabaseConflictsBufferpinDesc  = statDatabaseConflictsDesc("bufferpin_total", "Number of queries in this database that have been canceled due to pinned buffers")
-	statDatabaseConflictsDeadlockDesc   = statDatabaseConflictsDesc("deadlock_total", "Number of queries in this database that have been canceled due to deadlocks")
+	statDatabaseConflictsQuery = `SELECT
+		datid,
+		datname,
+		confl_tablespace,
+		confl_lock,
+		confl_snapshot,
+		confl_bufferpin,
+		confl_deadlock
+	FROM pg_stat_database_conflicts`
+
 	// confl_active_logicalslot exists since PostgreSQL 16.
-	statDatabaseConflictsActiveLogicalslotDesc = statDatabaseConflictsDesc("active_logicalslot_total", "Number of uses of logical slots in this database that have been canceled due to old snapshots or too low a wal_level on the primary")
-
-	statDatabaseConflictsColumns = []struct {
-		name string
-		desc *prometheus.Desc
-	}{
-		{"confl_tablespace", statDatabaseConflictsTablespaceDesc},
-		{"confl_lock", statDatabaseConflictsLockDesc},
-		{"confl_snapshot", statDatabaseConflictsSnapshotDesc},
-		{"confl_bufferpin", statDatabaseConflictsBufferpinDesc},
-		{"confl_deadlock", statDatabaseConflictsDeadlockDesc},
-		{"confl_active_logicalslot", statDatabaseConflictsActiveLogicalslotDesc},
-	}
+	statDatabaseConflictsQueryPG16 = `SELECT
+		datid,
+		datname,
+		confl_tablespace,
+		confl_lock,
+		confl_snapshot,
+		confl_bufferpin,
+		confl_deadlock,
+		confl_active_logicalslot
+	FROM pg_stat_database_conflicts`
 )
 
-// statDatabaseConflictsColumnCount returns how many of statDatabaseConflictsColumns
-// the server's pg_stat_database_conflicts has.
-func statDatabaseConflictsColumnCount(version semver.Version) int {
-	if version.GTE(semver.MustParse("16.0.0")) {
-		return len(statDatabaseConflictsColumns)
-	}
-	return len(statDatabaseConflictsColumns) - 1
-}
-
-func statDatabaseConflictsQuery(columnCount int) string {
-	names := []string{"datid", "datname"}
-	for _, c := range statDatabaseConflictsColumns[:columnCount] {
-		names = append(names, c.name)
-	}
-	return "SELECT " + strings.Join(names, ", ") + " FROM pg_stat_database_conflicts"
-}
-
 func (PGStatDatabaseConflictsCollector) Update(ctx context.Context, instance *instance, ch chan<- prometheus.Metric) error {
-	columns := statDatabaseConflictsColumns[:statDatabaseConflictsColumnCount(instance.version)]
-	rows, err := instance.getDB().QueryContext(ctx, statDatabaseConflictsQuery(len(columns)))
+	var query string
+	descs := []*prometheus.Desc{
+		statDatabaseConflictsTablespaceDesc,
+		statDatabaseConflictsLockDesc,
+		statDatabaseConflictsSnapshotDesc,
+		statDatabaseConflictsBufferpinDesc,
+		statDatabaseConflictsDeadlockDesc,
+	}
+	switch {
+	case instance.version.GTE(semver.MustParse("16.0.0")):
+		query = statDatabaseConflictsQueryPG16
+		descs = append(descs, statDatabaseConflictsActiveLogicalslotDesc)
+	default:
+		query = statDatabaseConflictsQuery
+	}
+
+	rows, err := instance.getDB().QueryContext(ctx, query)
 	if err != nil {
 		return err
 	}
@@ -95,7 +122,7 @@ func (PGStatDatabaseConflictsCollector) Update(ctx context.Context, instance *in
 	var all []row
 	for rows.Next() {
 		var datid, datname sql.NullString
-		r := row{values: make([]sql.NullInt64, len(columns))}
+		r := row{values: make([]sql.NullInt64, len(descs))}
 		dest := []any{&datid, &datname}
 		for i := range r.values {
 			dest = append(dest, &r.values[i])
@@ -115,11 +142,11 @@ func (PGStatDatabaseConflictsCollector) Update(ctx context.Context, instance *in
 	}
 
 	for _, r := range all {
-		for i, c := range columns {
+		for i, desc := range descs {
 			if !r.values[i].Valid {
 				continue
 			}
-			ch <- prometheus.MustNewConstMetric(c.desc, prometheus.CounterValue,
+			ch <- prometheus.MustNewConstMetric(desc, prometheus.CounterValue,
 				int64CounterValue(r.values[i], instance.wrapLargeCounters), r.datid, r.datname)
 		}
 	}
