@@ -186,6 +186,9 @@ This will build the docker image as `prometheuscommunity/postgres_exporter:${bra
 * `[no-]collector.stat_database`
   Enable the `stat_database` collector (default: enabled).
 
+* `[no-]collector.stat_database_conflicts`
+  Enable the `stat_database_conflicts` collector (default: enabled).
+
 * `[no-]collector.stat_progress_vacuum`
   Enable the `stat_progress_vacuum` collector (default: enabled).
 
@@ -254,7 +257,7 @@ This will build the docker image as `prometheuscommunity/postgres_exporter:${bra
   Exclude Go, process, and `postgres_exporter_build_info` metrics. PostgreSQL scrape-status and configuration-reload metrics remain available. Default is `false`.
 
 * `disable-default-metrics`
-  Use only metrics supplied from `queries.yaml` via `--extend.query-path`.  Default is `false`.
+  Do not log a warning about unsupported PostgreSQL versions. It does not turn off native collectors; use `--no-collector.<name>` for those. Default is `false`.
 
 * `auto-discover-databases` (DEPRECATED)
   Whether to discover the databases on a server dynamically.  Default is `false`.
@@ -415,9 +418,9 @@ Some examples are provided in [queries.yaml](queries.yaml).
 
 ### Disabling default metrics
 To work with non-officially-supported postgres versions (e.g. 8.2.15),
-or variants of postgres (e.g. Greenplum), you can disable the default metrics with the `--disable-default-metrics`
-flag. This removes all built-in metrics, and uses only metrics defined by queries in the `queries.yaml` file you supply
-(so you must supply one, otherwise the exporter will return nothing but internal statuses and not your database).
+or variants of postgres (e.g. Greenplum), turn off the native collectors that do not work there with `--no-collector.<name>`.
+The `--disable-default-metrics` flag does not turn them off; it only turns off the warning about unsupported postgres
+versions. Queries in the file you supply with `--extend.query-path` still run.
 
 ### Automatically discover databases (DEPRECATED)
 To scrape metrics from all databases on a database server, the database DSN's can be dynamically discovered via the

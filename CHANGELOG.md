@@ -9,6 +9,12 @@ and alerts that rely on the old series or labels, and use
 `--no-collector.version` to disable it.
 
 * [CHANGE] Move `pg_static` from the legacy exporter to the default-enabled `version` collector. Previously, it was emitted per configured data source with legacy labels. After upgrading, it is emitted once for the first configured data source without those labels.
+* [CHANGE] Move the `pg_stat_database_conflicts_*` metrics from the legacy exporter path to a native `stat_database_conflicts` collector (enabled by default). Update dashboards and alerts for these differences:
+  * The metrics are renamed to follow the Prometheus naming conventions, from `pg_stat_database_conflicts_confl_<name>` to `pg_stat_database_conflicts_<name>_total`, where `<name>` is `tablespace`, `lock`, `snapshot`, `bufferpin`, `deadlock` or, on PostgreSQL 16+, `active_logicalslot`. The old names are no longer exported.
+  * The metrics keep the `datid` and `datname` labels but lose the `server` label and any `--constantLabels` labels.
+  * With several DSNs, only the first one is reported, like every other server-scoped native collector. Previously each configured DSN was reported, with or without `--auto-discover-databases`.
+  * The collector is controlled by `--[no-]collector.stat_database_conflicts` instead of `--disable-default-metrics`, and does not apply `--metric-prefix`.
+  * Counters are wrapped at `2^53` unless `--no-wrap-large-counters` is set.
 * [FEATURE] Add `collect[]` and `exclude[]` parameters to `/metrics` and `/probe` to select collectors per scrape. Unknown names in `exclude[]` are ignored and counted in the new `pg_scrape_exclude_unknown_collectors` metric. Scrape configs that already set these parameters, which were ignored until now, start filtering. #1481
 * [FEATURE] Add `aurora_stat_system_waits` collector for Amazon Aurora PostgreSQL by @megative in https://github.com/prometheus-community/postgres_exporter/pull/1432
 * [ENHANCEMENT] Skip connecting to discovered databases when no database-scoped collector is enabled #1481
