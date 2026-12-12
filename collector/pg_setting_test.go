@@ -68,6 +68,36 @@ func TestPGSettingNormaliseUnit(t *testing.T) {
 			wantValue: 16777216,
 			wantUnit:  "bytes",
 		},
+		{
+			name:      "seconds value with unit suffix",
+			setting:   pgSetting{name: "aurora_seconds", setting: "30s", unit: "s", vartype: "integer"},
+			wantValue: 30,
+			wantUnit:  "seconds",
+		},
+		{
+			name:      "milliseconds value with unit suffix",
+			setting:   pgSetting{name: "aurora_milliseconds", setting: "500ms", unit: "ms", vartype: "integer"},
+			wantValue: 0.5,
+			wantUnit:  "seconds",
+		},
+		{
+			name:      "minutes value with unit suffix",
+			setting:   pgSetting{name: "aurora_minutes", setting: "10min", unit: "min", vartype: "integer"},
+			wantValue: 600,
+			wantUnit:  "seconds",
+		},
+		{
+			name:      "value separated from unit suffix by a space",
+			setting:   pgSetting{name: "aurora_spaced", setting: "16 MB", unit: "MB", vartype: "integer"},
+			wantValue: 16777216,
+			wantUnit:  "bytes",
+		},
+		{
+			name:      "single-digit hours value with unit suffix",
+			setting:   pgSetting{name: "aurora_hours", setting: "1h", unit: "h", vartype: "integer"},
+			wantValue: 3600,
+			wantUnit:  "seconds",
+		},
 	}
 
 	for _, tt := range tests {
