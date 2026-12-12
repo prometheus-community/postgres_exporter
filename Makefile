@@ -9,7 +9,7 @@ include Makefile.common
 
 DOCKER_IMAGE_NAME       ?= postgres-exporter
 
-CHLOGGEN = GOOS= GOARCH= $(GO) run go.opentelemetry.io/build-tools/chloggen@v0.30.0
+CHLOGGEN = GOOS= GOARCH= $(GO) run go.opentelemetry.io/build-tools/chloggen@v0.32.0
 CHLOGGEN_CONFIG ?= .chloggen/config.yaml
 
 .PHONY: chlog-new chlog-validate chlog-preview chlog-update
