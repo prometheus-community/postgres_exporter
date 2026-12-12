@@ -286,7 +286,9 @@ func dsnFromKeyValue(in string) (DSN, error) {
 	if port == "" {
 		d.host = hostname
 	} else {
-		d.host = fmt.Sprintf("%s:%s", hostname, port)
+		// JoinHostPort brackets an IPv6 address, so that the port can
+		// be told apart from the address when the host is split again.
+		d.host = net.JoinHostPort(hostname, port)
 	}
 
 	d.query = query
