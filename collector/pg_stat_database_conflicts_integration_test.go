@@ -21,6 +21,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/blang/semver/v4"
 	_ "github.com/lib/pq"
 	"github.com/prometheus/client_golang/prometheus"
 )
@@ -60,13 +61,22 @@ func TestPGStatDatabaseConflictsCollectorIntegration(t *testing.T) {
 		t.Fatalf("Update() error = %v", err)
 	}
 
-	columns := statDatabaseConflictsColumns[:statDatabaseConflictsColumnCount(version)]
-	if len(perDesc) != len(columns) {
-		t.Errorf("got %d metric names, want %d on PostgreSQL %s", len(perDesc), len(columns), version)
+	descs := []*prometheus.Desc{
+		statDatabaseConflictsTablespaceDesc,
+		statDatabaseConflictsLockDesc,
+		statDatabaseConflictsSnapshotDesc,
+		statDatabaseConflictsBufferpinDesc,
+		statDatabaseConflictsDeadlockDesc,
 	}
-	for _, c := range columns {
-		if got := perDesc[c.desc.String()]; got != databases {
-			t.Errorf("%s: got %d metrics, want one per database (%d)", c.name, got, databases)
+	if version.GTE(semver.MustParse("16.0.0")) {
+		descs = append(descs, statDatabaseConflictsActiveLogicalslotDesc)
+	}
+	if len(perDesc) != len(descs) {
+		t.Errorf("got %d metric names, want %d on PostgreSQL %s", len(perDesc), len(descs), version)
+	}
+	for _, desc := range descs {
+		if got := perDesc[desc.String()]; got != databases {
+			t.Errorf("%s: got %d metrics, want one per database (%d)", desc, got, databases)
 		}
 	}
 }
