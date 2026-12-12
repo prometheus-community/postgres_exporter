@@ -237,6 +237,18 @@ func (s *FunctionalSuite) TestParseFingerprint(c *C) {
 			fingerprint: "example:5432",
 		},
 		{
+			url:         "host=example  port=1234",
+			fingerprint: "example:1234",
+		},
+		{
+			url:         "host=example port=1234 password='secret with spaces'",
+			fingerprint: "example:1234",
+		},
+		{
+			url:         "host = example\tport = 1234 ",
+			fingerprint: "example:1234",
+		},
+		{
 			url: "xyz",
 			err: "malformed dsn",
 		},
