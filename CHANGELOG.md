@@ -15,6 +15,7 @@ and alerts that rely on the old series or labels, and use
 * [BUGFIX] Report `pg_replication_lag_seconds` as 0 on a caught-up replica whose WAL receive position is behind the replay position while its WAL receiver is streaming, which happens after the WAL receiver restarts on an idle cluster (#1434) by @sarankumar1325 in https://github.com/prometheus-community/postgres_exporter/pull/1440
 * [BUGFIX] Log only allowlisted DSN parameters (`host`, `hostaddr`, `port`, `user`, `dbname`, `service`, `application_name` and `sslmode`) in logged DSNs and redacted errors. Previously every other parameter was logged, including `sslkey`, which holds a PEM private key when `sslinline=true`, by @sysadmind in https://github.com/prometheus-community/postgres_exporter/pull/1466
 * [BUGFIX] Redact the password of a `/probe` target in log lines. The `target` log field now holds the normalized DSN, by @hpedrorodrigues in https://github.com/prometheus-community/postgres_exporter/pull/1484
+* [BUGFIX] Count ungranted lock requests that have no database in `pg_locks`, such as a row-lock wait on a transaction ID, in `pg_locks_count` for the database of the waiting session #1485
 
 ## 0.21.1 / 2026-11-18
 
