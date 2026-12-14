@@ -61,6 +61,10 @@ scrape_configs:
         replacement: 127.0.0.1:9116  # The postgres exporter's real hostname:port.
 ```
 
+## Selecting collectors per scrape
+
+`/metrics` and `/probe` accept `collect[]` and `exclude[]` URL parameters to restrict a scrape to a subset of the enabled collectors, for example to scrape `stat_statements` from a separate job with a longer interval. See [Selecting collectors per scrape](docs/configuration.md#selecting-collectors-per-scrape).
+
 ## Configuration File
 
 The configuration file controls the behavior of the exporter. It can be set using the `--config.file` command line flag and defaults to `postgres_exporter.yml`. Set `--config.file=""` to run without a configuration file.
@@ -133,6 +137,9 @@ This will build the docker image as `prometheuscommunity/postgres_exporter:${bra
 
 * `[no-]collector.aurora_stat_optimized_reads_cache`
   Enable the `aurora_stat_optimized_reads_cache` collector (default: disabled).
+
+* `[no-]collector.aurora_stat_system_waits`
+  Enable the `aurora_stat_system_waits` collector (default: disabled).
 
 * `[no-]collector.database`
   Enable the `database` collector (default: enabled).
@@ -214,6 +221,9 @@ This will build the docker image as `prometheuscommunity/postgres_exporter:${bra
 
 * `[no-]collector.statio_user_tables`
   Enable the `statio_user_tables` collector (default: enabled).
+
+* `[no-]collector.version`
+  Enable the `version` collector, which exports `pg_static` (default: enabled).
 
 * `[no-]collector.wal`
   Enable the `wal` collector (default: enabled).
