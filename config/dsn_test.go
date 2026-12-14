@@ -349,6 +349,28 @@ func Test_dsnFromString(t *testing.T) {
 			wantErr: false,
 		},
 		{
+			name:  "Key value with an IPv6 host and port",
+			input: "host=::1 port=5432 user=postgres",
+			want: DSN{
+				scheme:   "postgresql",
+				host:     "[::1]:5432",
+				username: "postgres",
+				query:    url.Values{},
+			},
+			wantErr: false,
+		},
+		{
+			name:  "Key value with an IPv6 host and no port",
+			input: "host=::1 user=postgres",
+			want: DSN{
+				scheme:   "postgresql",
+				host:     "::1",
+				username: "postgres",
+				query:    url.Values{},
+			},
+			wantErr: false,
+		},
+		{
 			name:  "Key value with several spaces between settings",
 			input: "host=host.example.com  user=postgres\tport=5432",
 			want: DSN{
@@ -525,6 +547,11 @@ func Test_DSN_WithDatabase(t *testing.T) {
 			name:  "key-value without dbname",
 			input: "host=host.example.com sslmode=disable",
 			want:  "postgresql://host.example.com?dbname=other&sslmode=disable",
+		},
+		{
+			name:  "key-value with an IPv6 host and port",
+			input: "host=::1 port=5432 sslmode=disable",
+			want:  "postgresql://[::1]:5432?dbname=other&sslmode=disable",
 		},
 		{
 			// Documented at README.md's "Setting the Postgres server's data
