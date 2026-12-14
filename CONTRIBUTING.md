@@ -22,7 +22,7 @@ Do not edit `CHANGELOG.md` directly for ordinary PRs.
 | `breaking` | `[CHANGE]` | Changes requiring action or affecting compatibility |
 | `deprecation` | `[CHANGE]` | Announced removals and their replacements |
 | `new_component` | `[FEATURE]` | New collectors |
-| `enhancement` | `[FEATURE]` | Features and improvements |
+| `enhancement` | `[ENHANCEMENT]` | Features and improvements |
 | `bug_fix` | `[BUGFIX]` | Corrections to existing behavior |
 
 `component` is required and must be one of the following configured values:

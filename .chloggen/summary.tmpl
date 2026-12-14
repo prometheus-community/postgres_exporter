@@ -28,5 +28,5 @@
 {{ range .BreakingChanges }}* [CHANGE] {{ template "entry" . }}{{ end -}}
 {{ range .Deprecations }}* [CHANGE] {{ template "entry" . }}{{ end -}}
 {{ range .NewComponents }}* [FEATURE] {{ template "entry" . }}{{ end -}}
-{{ range .Enhancements }}* [FEATURE] {{ template "entry" . }}{{ end -}}
+{{ range .Enhancements }}* [ENHANCEMENT] {{ template "entry" . }}{{ end -}}
 {{ range .BugFixes }}* [BUGFIX] {{ template "entry" . }}{{ end -}}
