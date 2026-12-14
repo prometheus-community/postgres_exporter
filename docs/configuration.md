@@ -22,6 +22,7 @@ The defaults are a reasonable starting point for a general-purpose server. Colle
 | `roles` | enabled | Per-role connection limit (`rolconnlimit`). Cheap; useful to alert when a role approaches its cap. From `pg_roles`. |
 | `long_running_transactions` | disabled | Count of open non-idle transactions and the age of the oldest, excluding autovacuum. A long-lived transaction blocks vacuum and holds back the xmin horizon, so this is worth turning on. |
 | `process_idle` | disabled | Histogram of how long idle connections have been idle, by state and application name. Finds connection-pool leaks and `idle in transaction` sessions. |
+| `aurora_stat_system_waits` | disabled | **Amazon Aurora PostgreSQL only.** Per wait event, by type: how many times the instance waited for it and the total time spent waiting, in seconds, since the instance started. Only events that have occurred are reported. From `aurora_stat_system_waits()`, with names from `aurora_stat_wait_type()` and `aurora_stat_wait_event()`. The `wait_event_id` label keeps apart events that Aurora gives the same name, such as the two `LogicalSyncStateChange` IPC events in Aurora PostgreSQL 16.15, so group by it rather than by `wait_event` alone. On non-Aurora servers, or where these functions don't exist, it reports nothing. |
 
 The long_running_transactions collector can be customized with the `--collector.long_running_transactions.threshold` flag, which sets the age at which a transaction is considered long-running. The default is 1 minute (1m).
 
@@ -30,6 +31,7 @@ The long_running_transactions collector can be customized with the `--collector.
 | Collector | Default | What it tells you |
 |---|---|---|
 | `stat_database` | enabled | Per-database counters: commits and rollbacks, blocks read from disk vs. found in shared buffers (cache hit ratio), tuples returned/fetched/inserted/updated/deleted, conflicts, deadlocks, temp files and bytes, and I/O timings. The workhorse collector. From `pg_stat_database`. |
+| `version` | enabled | The `pg_static` metric: constant 1 with the full `version()` string and the parsed `short_version` as labels. |
 | `database` | enabled | Per-database on-disk size and connection limit. Note that it calls `pg_database_size()` once per database on every scrape, which gets expensive with many or very large databases. |
 | `stat_user_tables` | enabled | Per-table: sequential vs. index scans, rows inserted/updated/deleted, live and dead tuple counts, rows modified since last analyze, last vacuum/analyze times and counts, and table and index size. How you find missing indexes and tables that aren't being vacuumed. From `pg_stat_user_tables`. |
 | `statio_user_tables` | enabled | Per-table block I/O: heap, index, and TOAST blocks read from disk vs. served from shared buffers. From `pg_statio_user_tables`. |
@@ -104,6 +106,41 @@ Collectors fail independently: if one errors — a missing extension, an unsuppo
 
 Run `postgres_exporter --help` for the exact, current list of flags — new collectors are added over time and these tables can drift.
 
+## Selecting collectors per scrape
+
+A single scrape can be restricted to a subset of the enabled collectors with the `collect[]` and `exclude[]` URL parameters, on both `/metrics` and `/probe`. Collectors are named as in their `--collector.<name>` flags. Use it to scrape an expensive collector such as `stat_statements` from a separate Prometheus job with a longer `scrape_interval`. Example for an exporter started with `--collector.stat_statements --collection-timeout=50s`:
+
+```yaml
+scrape_configs:
+  - job_name: 'postgres'
+    scrape_interval: 30s
+    params:
+      exclude[]: [stat_statements]
+    static_configs:
+      - targets: ['127.0.0.1:9187']
+  - job_name: 'postgres_stat_statements'
+    scrape_interval: 5m
+    scrape_timeout: 1m
+    params:
+      collect[]: [stat_statements]
+    static_configs:
+      - targets: ['127.0.0.1:9187']
+```
+
+- `collect[]` runs only the listed collectors and skips the legacy metrics, including `pg_up`. Naming an unknown collector, or one disabled by flags, fails the scrape with `400 Bad Request`. If PostgreSQL is unreachable, such a scrape still succeeds without PostgreSQL metrics, so alert on `pg_up` from the job that uses `exclude[]` or no filter.
+- `exclude[]` runs every other enabled collector, together with the legacy metrics. Unknown names are ignored with a warning and counted in `pg_scrape_exclude_unknown_collectors`, so that a collector renamed or removed in a later release cannot take every metric of a target offline. Alert on it to catch typos:
+
+  ```yaml
+  - alert: PostgresExporterUnknownExcludedCollector
+    expr: pg_scrape_exclude_unknown_collectors > 0
+    for: 15m
+  ```
+
+- The two parameters cannot be combined, and excluding every enabled collector is an error.
+- On `/metrics`, the filter does not affect the exporter's own metrics (`go_*`, `process_*`, `postgres_exporter_*`).
+
+`--collection-timeout` still applies to every scrape — see [Connecting](connecting.md#connection-timeout).
+
 ## Common flags
 
 Flags specific to this exporter:
@@ -134,7 +171,7 @@ Logging flags come from the shared [`prometheus/common`](https://github.com/prom
 | `--log.level` | Logging verbosity: `debug`, `info` (default), `warn`, or `error`. |
 | `--log.format` | Log output format: `logfmt` (default) or `json`. |
 
-`PG_EXPORTER_WEB_TELEMETRY_PATH` is deprecated; use `--web.telemetry-path` instead. It continues to work during deprecation and will be removed in postgres_exporter v0.22.0. Many flags also have an environment-variable equivalent (e.g. `PG_EXPORTER_COLLECTION_TIMEOUT`); a CLI flag, if set, always wins over the corresponding environment variable. The full list is in the [main README](../README.md#flags).
+The `PG_EXPORTER_*` environment variables are deprecated in favor of their command-line flags and will be removed in postgres_exporter v0.22.0. A nonempty environment variable produces a startup warning naming its replacement flag, unless that flag is set explicitly. An explicit flag always wins over the corresponding environment variable. The full list is in the [main README](../README.md#flags).
 
 ## Config file
 

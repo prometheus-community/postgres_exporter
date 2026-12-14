@@ -69,6 +69,7 @@ const (
 	CollectorStatWalReceiver         = "stat_wal_receiver"
 	CollectorStatioUserIndexes       = "statio_user_indexes"
 	CollectorStatioUserTables        = "statio_user_tables"
+	CollectorVersion                 = "version"
 	CollectorWal                     = "wal"
 	CollectorXlogLocation            = "xlog_location"
 
@@ -83,6 +84,7 @@ const (
 	CollectorAuroraStatGetDBCommitLatency  = "aurora_stat_get_db_commit_latency"
 	CollectorAuroraStatLogicalWalCache     = "aurora_stat_logical_wal_cache"
 	CollectorAuroraStatOptimizedReadsCache = "aurora_stat_optimized_reads_cache"
+	CollectorAuroraStatSystemWaits         = "aurora_stat_system_waits"
 )
 
 type Config struct {
@@ -237,6 +239,7 @@ func DefaultCollectorConfig() map[string]bool {
 		CollectorStatWalReceiver:         false,
 		CollectorStatioUserIndexes:       false,
 		CollectorStatioUserTables:        true,
+		CollectorVersion:                 true,
 		CollectorWal:                     true,
 		CollectorXlogLocation:            false,
 
@@ -251,6 +254,7 @@ func DefaultCollectorConfig() map[string]bool {
 		CollectorAuroraStatGetDBCommitLatency:  false,
 		CollectorAuroraStatLogicalWalCache:     false,
 		CollectorAuroraStatOptimizedReadsCache: false,
+		CollectorAuroraStatSystemWaits:         false,
 	}
 }
 
