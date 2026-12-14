@@ -22,6 +22,7 @@ The defaults are a reasonable starting point for a general-purpose server. Colle
 | `roles` | enabled | Per-role connection limit (`rolconnlimit`). Cheap; useful to alert when a role approaches its cap. From `pg_roles`. |
 | `long_running_transactions` | disabled | Count of open non-idle transactions and the age of the oldest, excluding autovacuum. A long-lived transaction blocks vacuum and holds back the xmin horizon, so this is worth turning on. |
 | `process_idle` | disabled | Histogram of how long idle connections have been idle, by state and application name. Finds connection-pool leaks and `idle in transaction` sessions. |
+| `aurora_stat_system_waits` | disabled | **Amazon Aurora PostgreSQL only.** Per wait event, by type: how many times the instance waited for it and the total time spent waiting, in seconds, since the instance started. Only events that have occurred are reported. From `aurora_stat_system_waits()`, with names from `aurora_stat_wait_type()` and `aurora_stat_wait_event()`. The `wait_event_id` label keeps apart events that Aurora gives the same name, such as the two `LogicalSyncStateChange` IPC events in Aurora PostgreSQL 16.15, so group by it rather than by `wait_event` alone. On non-Aurora servers, or where these functions don't exist, it reports nothing. |
 
 The long_running_transactions collector can be customized with the `--collector.long_running_transactions.threshold` flag, which sets the age at which a transaction is considered long-running. The default is 1 minute (1m).
 
@@ -30,6 +31,7 @@ The long_running_transactions collector can be customized with the `--collector.
 | Collector | Default | What it tells you |
 |---|---|---|
 | `stat_database` | enabled | Per-database counters: commits and rollbacks, blocks read from disk vs. found in shared buffers (cache hit ratio), tuples returned/fetched/inserted/updated/deleted, conflicts, deadlocks, temp files and bytes, and I/O timings. The workhorse collector. From `pg_stat_database`. |
+| `version` | enabled | The `pg_static` metric: constant 1 with the full `version()` string and the parsed `short_version` as labels. |
 | `database` | enabled | Per-database on-disk size and connection limit. Note that it calls `pg_database_size()` once per database on every scrape, which gets expensive with many or very large databases. |
 | `stat_user_tables` | enabled | Per-table: sequential vs. index scans, rows inserted/updated/deleted, live and dead tuple counts, rows modified since last analyze, last vacuum/analyze times and counts, and table and index size. How you find missing indexes and tables that aren't being vacuumed. From `pg_stat_user_tables`. |
 | `statio_user_tables` | enabled | Per-table block I/O: heap, index, and TOAST blocks read from disk vs. served from shared buffers. From `pg_statio_user_tables`. |
