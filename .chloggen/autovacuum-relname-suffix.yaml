@@ -1,0 +1,4 @@
+change_type: bug_fix
+component: collector
+note: "stat_activity_autovacuum: drop the ` (to prevent wraparound)` suffix of anti-wraparound vacuums and the block number of BRIN summarize work items from the `relname` label."
+issues: [1501]
