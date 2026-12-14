@@ -9,6 +9,7 @@ and alerts that rely on the old series or labels, and use
 `--no-collector.version` to disable it.
 
 * [CHANGE] Move `pg_static` from the legacy exporter to the default-enabled `version` collector. Previously, it was emitted per configured data source with legacy labels. After upgrading, it is emitted once for the first configured data source without those labels.
+* [CHANGE] Remove the deprecated `pg_database_wraparound_age_datfrozenxid_seconds` and `pg_database_wraparound_age_datminmxid_seconds` metrics. Use `pg_database_wraparound_age_datfrozenxid` and `pg_database_wraparound_age_datminmxid` instead; the values are unchanged ID counts, so no numeric conversion is required. #1461
 * [FEATURE] Add `collect[]` and `exclude[]` parameters to `/metrics` and `/probe` to select collectors per scrape. Unknown names in `exclude[]` are ignored and counted in the new `pg_scrape_exclude_unknown_collectors` metric. Scrape configs that already set these parameters, which were ignored until now, start filtering. #1481
 * [FEATURE] Add `aurora_stat_system_waits` collector for Amazon Aurora PostgreSQL by @megative in https://github.com/prometheus-community/postgres_exporter/pull/1432
 * [ENHANCEMENT] Skip connecting to discovered databases when no database-scoped collector is enabled #1481
