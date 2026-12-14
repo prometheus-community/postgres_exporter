@@ -38,9 +38,12 @@ func NewPGSettingsCollector(config collectorConfig) (Collector, error) {
 }
 
 var (
+	// settingUnits lists the unit suffixes that may be glued onto a setting
+	// value. Suffixes that end with another suffix ("ms"/"s", "kB"/"B") must
+	// come first so the longest match wins.
 	settingUnits = []string{
-		"ms", "s", "min", "h", "d",
-		"B", "kB", "MB", "GB", "TB",
+		"min", "ms", "kB", "MB", "GB", "TB",
+		"s", "h", "d", "B",
 	}
 
 	// pg_settings docs: https://www.postgresql.org/docs/current/static/view-pg-settings.html
@@ -149,8 +152,7 @@ func (s *pgSetting) metric() (prometheus.Metric, error) {
 func (s *pgSetting) sanitizeValue() {
 	for _, unit := range settingUnits {
 		if strings.HasSuffix(s.setting, unit) {
-			endPos := len(s.setting) - len(unit) - 1
-			s.setting = s.setting[:endPos]
+			s.setting = strings.TrimSpace(strings.TrimSuffix(s.setting, unit))
 			return
 		}
 	}

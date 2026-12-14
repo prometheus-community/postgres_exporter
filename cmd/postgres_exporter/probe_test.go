@@ -14,8 +14,12 @@
 package main
 
 import (
+	"bytes"
+	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/prometheus-community/postgres_exporter/config"
@@ -41,5 +45,77 @@ func TestHandleProbeRequiresTarget(t *testing.T) {
 
 	if got, want := response.Code, http.StatusBadRequest; got != want {
 		t.Fatalf("status code = %d, want %d", got, want)
+	}
+}
+
+func TestHandleProbeRedactsTargetPassword(t *testing.T) {
+	const password = "probe-target-secret"
+
+	// The port is closed, so the probe fails and logs the failure.
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("Listen() error = %v", err)
+	}
+	address := listener.Addr().String()
+	if err := listener.Close(); err != nil {
+		t.Fatalf("Close() error = %v", err)
+	}
+
+	authHandler, err := config.NewHandler(prometheus.NewRegistry())
+	if err != nil {
+		t.Fatalf("NewHandler() error = %v", err)
+	}
+	var logs bytes.Buffer
+	handler := handleProbe(
+		slog.New(slog.NewTextHandler(&logs, nil)),
+		authHandler,
+		config.NewConfigWithDefaults(),
+	)
+	target := "postgresql://probe_user:" + password + "@" + address + "/postgres"
+	request := httptest.NewRequest(http.MethodGet, "/probe?target="+target, nil)
+
+	handler.ServeHTTP(httptest.NewRecorder(), request)
+
+	output := logs.String()
+	if strings.Contains(output, password) {
+		t.Fatalf("logs contain the target password:\n%s", output)
+	}
+	if want := "target=postgresql://probe_user:******@" + address; !strings.Contains(output, want) {
+		t.Fatalf("logs do not contain %q:\n%s", want, output)
+	}
+}
+
+func TestHandleProbeMalformedTargetOmitsPassword(t *testing.T) {
+	const password = "probe-target-secret"
+
+	authHandler, err := config.NewHandler(prometheus.NewRegistry())
+	if err != nil {
+		t.Fatalf("NewHandler() error = %v", err)
+	}
+	var logs bytes.Buffer
+	handler := handleProbe(
+		slog.New(slog.NewTextHandler(&logs, nil)),
+		authHandler,
+		config.NewConfigWithDefaults(),
+	)
+	// The port is not a number, so the target does not parse as a URL.
+	target := "postgresql://probe_user:" + password + "@127.0.0.1:invalid/postgres"
+	request := httptest.NewRequest(http.MethodGet, "/probe?target="+target, nil)
+	response := httptest.NewRecorder()
+
+	handler.ServeHTTP(response, request)
+
+	if got, want := response.Code, http.StatusBadRequest; got != want {
+		t.Fatalf("status code = %d, want %d", got, want)
+	}
+	if body := response.Body.String(); strings.Contains(body, password) {
+		t.Fatalf("response body contains the target password:\n%s", body)
+	}
+	output := logs.String()
+	if strings.Contains(output, password) {
+		t.Fatalf("logs contain the target password:\n%s", output)
+	}
+	if want := "failed to configure target"; !strings.Contains(output, want) {
+		t.Fatalf("logs do not contain %q:\n%s", want, output)
 	}
 }
