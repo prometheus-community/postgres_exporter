@@ -45,7 +45,14 @@ var (
     SELECT
 		COALESCE(datname, '') AS datname,
 		SPLIT_PART(REGEXP_REPLACE(query, '^autovacuum: (VACUUM( ANALYZE)?|ANALYZE|BRIN summarize) ', ''), '.', 1) AS schemaname,
-		SPLIT_PART(query, '.', 2) AS relname,
+		-- autovacuum.c appends " (to prevent wraparound)" to anti-wraparound
+		-- vacuums and a block number to BRIN work items, whose relname is the
+		-- index. The bracket classes avoid backslashes, which mean something
+		-- else when standard_conforming_strings is off.
+		CASE WHEN query LIKE 'autovacuum: BRIN summarize %'
+			THEN REGEXP_REPLACE(SPLIT_PART(query, '.', 2), ' [0-9]+$', '')
+			ELSE REGEXP_REPLACE(SPLIT_PART(query, '.', 2), ' [(]to prevent wraparound[)]$', '')
+		END AS relname,
 		EXTRACT(EPOCH FROM xact_start) AS timestamp_seconds
     FROM
     	pg_catalog.pg_stat_activity
