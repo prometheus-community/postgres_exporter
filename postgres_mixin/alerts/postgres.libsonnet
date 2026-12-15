@@ -57,15 +57,13 @@
           {
             alert: 'PostgreSQLSlowQueries',
             annotations: {
-              description: 'PostgreSQL high number of slow queries {{ $labels.cluster }} for database {{ $labels.datname }} with a value of {{ $value }} ',
-              summary: 'PostgreSQL high number of slow queries.',
+              description: 'The maximum transaction duration on {{ $labels.instance }} for database {{ $labels.datname }} has stayed above 120 seconds for at least 2 minutes (current value: {{ $value }} seconds).',
+              summary: 'PostgreSQL long-running transaction.',
             },
             expr: |||
-              avg by (datname, %(agg)s) (
-                rate (
-                  pg_stat_activity_max_tx_duration{%(dbNameFilter)s, %(postgresExporterSelector)s}[2m]
-                )
-              ) > 2 * 60
+              max by (datname, %(agg)s) (
+                pg_stat_activity_max_tx_duration{%(dbNameFilter)s, %(postgresExporterSelector)s}
+              ) > 120
             ||| % $._config { agg: std.join(', ', $._config.groupLabels + $._config.instanceLabels) },
             'for': '2m',
             labels: {
