@@ -23,22 +23,6 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
-type wraparoundTestCollector struct {
-	metrics []prometheus.Metric
-}
-
-func (c wraparoundTestCollector) Describe(ch chan<- *prometheus.Desc) {
-	for _, metric := range c.metrics {
-		ch <- metric.Desc()
-	}
-}
-
-func (c wraparoundTestCollector) Collect(ch chan<- prometheus.Metric) {
-	for _, metric := range c.metrics {
-		ch <- metric
-	}
-}
-
 func TestPGDatabaseWraparoundCollector(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	if err != nil {
@@ -67,7 +51,7 @@ func TestPGDatabaseWraparoundCollector(t *testing.T) {
 		metrics = append(metrics, metric)
 	}
 	registry := prometheus.NewRegistry()
-	if err := registry.Register(wraparoundTestCollector{metrics}); err != nil {
+	if err := registry.Register(collectedMetrics(metrics)); err != nil {
 		t.Fatalf("Register() error = %v", err)
 	}
 	families, err := registry.Gather()
