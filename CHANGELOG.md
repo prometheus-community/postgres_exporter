@@ -1,4 +1,4 @@
-## main / (unreleased)
+<!-- next version -->
 
 **WARNING: upgrading changes the `pg_static` metric.**
 The default-enabled `version` collector drops the legacy `server` and
