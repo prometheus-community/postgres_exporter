@@ -197,16 +197,9 @@ func parseFingerprint(dsn string) (string, error) {
 		return host + ":" + port, nil
 	}
 
-	pairs := strings.Split(dsn, " ")
-	kv := make(map[string]string, len(pairs))
-	for _, pair := range pairs {
-		splitted := strings.SplitN(pair, "=", 2)
-		if len(splitted) != 2 {
-			return "", fmt.Errorf("malformed dsn")
-		}
-		key := strings.Trim(splitted[0], "'\"")
-		value := strings.Trim(splitted[1], "'\"")
-		kv[key] = value
+	kv, err := config.ParseKeyValue(dsn)
+	if err != nil || len(kv) == 0 {
+		return "", fmt.Errorf("malformed dsn")
 	}
 
 	var fingerprint string

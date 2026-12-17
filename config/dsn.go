@@ -294,6 +294,12 @@ func dsnFromKeyValue(in string) (DSN, error) {
 	return d, nil
 }
 
+// ParseKeyValue parses a keyword/value connection string with the same rules
+// as parseKeyValue below.
+func ParseKeyValue(in string) (map[string]string, error) {
+	return parseKeyValue(in)
+}
+
 // parseKeyValue parses a keyword/value connection string the way libpq does
 // (https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING-KEYWORD-VALUE):
 // settings are separated by whitespace, spaces around "=" are optional, a value
