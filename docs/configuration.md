@@ -18,7 +18,7 @@ The defaults are a reasonable starting point for a general-purpose server. Colle
 | Collector | Default | What it tells you |
 |---|---|---|
 | `stat_activity` | enabled | Backend counts and the longest running transaction, broken down by database, state, user, application name, backend type, and wait event. The main source of "how busy is this server and what is it waiting on". From `pg_stat_activity`. |
-| `locks` | enabled | Number of locks held per database, by lock mode (`accesssharelock`, `rowexclusivelock`, …). Spot lock pile-ups. From `pg_locks`. |
+| `locks` | enabled | Number of locks per database, by lock mode (`accesssharelock`, `rowexclusivelock`, …). Spot lock pile-ups. Granted locks are counted for `pg_locks.database`, so granted locks on transaction IDs, virtual transaction IDs and shared objects, which have no database of their own, are not counted. Requests that are still waiting, such as a row-lock wait on another transaction, are counted for the database of the waiting session. From `pg_locks` and `pg_stat_activity`. |
 | `roles` | enabled | Per-role connection limit (`rolconnlimit`). Cheap; useful to alert when a role approaches its cap. From `pg_roles`. |
 | `long_running_transactions` | disabled | Count of open non-idle transactions and the age of the oldest, excluding autovacuum. A long-lived transaction blocks vacuum and holds back the xmin horizon, so this is worth turning on. |
 | `process_idle` | disabled | Histogram of how long idle connections have been idle, by state and application name. Finds connection-pool leaks and `idle in transaction` sessions. |
