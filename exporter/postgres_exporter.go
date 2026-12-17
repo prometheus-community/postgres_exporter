@@ -530,6 +530,7 @@ func (e *Exporter) CollectWithTimeout(ch chan<- prometheus.Metric, timeout time.
 	e.userQueriesError.Collect(ch)
 }
 
+// CloseServers closes the database connections and prevents future connections.
 func (e *Exporter) CloseServers() {
 	e.servers.Close()
 }

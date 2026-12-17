@@ -210,6 +210,7 @@ func (r *Runtime) FilteredCollectorsWithTimeout(include, exclude []string, timeo
 	return collectors, nil
 }
 
+// Close closes the runtime's collectors, including previously returned collectors.
 func (r *Runtime) Close() error {
 	var err error
 	if r.exporter != nil {
