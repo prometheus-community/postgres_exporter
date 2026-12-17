@@ -10,6 +10,7 @@ and alerts that rely on the old series or labels, and use
 
 * [CHANGE] Move `pg_static` from the legacy exporter to the default-enabled `version` collector. Previously, it was emitted per configured data source with legacy labels. After upgrading, it is emitted once for the first configured data source without those labels.
 * [CHANGE] Deprecate `pg_stat_bgwriter_stats_reset_total`, `pg_stat_checkpointer_stats_reset_total`, and `pg_stat_database_stats_reset` in favor of their `_stats_reset_timestamp_seconds` gauges; the counters will be removed after v0.23.0, by @je4yfc in https://github.com/prometheus-community/postgres_exporter/pull/1416
+* [CHANGE] Remove the deprecated `PG_EXPORTER_*`, `DATA_SOURCE_URI`, `DATA_SOURCE_URI_FILE`, `DATA_SOURCE_USER_FILE` and `DATA_SOURCE_PASS_FILE` environment variables; use their CLI flags instead. `DATA_SOURCE_NAME`, `DATA_SOURCE_USER` and `DATA_SOURCE_PASS` remain supported.
 * [FEATURE] Add `collect[]` and `exclude[]` parameters to `/metrics` and `/probe` to select collectors per scrape. Unknown names in `exclude[]` are ignored and counted in the new `pg_scrape_exclude_unknown_collectors` metric. Scrape configs that already set these parameters, which were ignored until now, start filtering. #1481
 * [FEATURE] Add `aurora_stat_system_waits` collector for Amazon Aurora PostgreSQL by @megative in https://github.com/prometheus-community/postgres_exporter/pull/1432
 * [ENHANCEMENT] Skip connecting to discovered databases when no database-scoped collector is enabled #1481
@@ -22,6 +23,7 @@ and alerts that rely on the old series or labels, and use
 ## 0.21.1 / 2026-11-18
 
 * [CHANGE] Fix container image publishing #1469
+
 
 ## 0.21.0 / 2026-11-17
 
