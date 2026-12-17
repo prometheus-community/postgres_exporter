@@ -50,6 +50,8 @@ var (
 	includeDatabases                    = kingpin.Flag("include-databases", "A list of databases to include when autoDiscoverDatabases is enabled (DEPRECATED)").Default("").Envar("PG_EXPORTER_INCLUDE_DATABASES").String()
 	metricPrefix                        = kingpin.Flag("metric-prefix", "A metric prefix can be used to have non-default (not \"pg\") prefixes for each of the metrics").Default("pg").Envar("PG_EXPORTER_METRIC_PREFIX").String()
 	collectionTimeout                   = kingpin.Flag("collection-timeout", "Timeout for collecting the statistics when the database is slow").Default("1m").Envar("PG_EXPORTER_COLLECTION_TIMEOUT").String()
+	useScrapeTimeout                    = kingpin.Flag("collection-timeout.use-scrape-timeout", "Bound each scrape by the X-Prometheus-Scrape-Timeout-Seconds header sent by Prometheus, minus --timeout-offset, up to --collection-timeout.").Default("false").Bool()
+	timeoutOffset                       = kingpin.Flag("timeout-offset", "Offset to subtract from the Prometheus scrape timeout in seconds, used with --collection-timeout.use-scrape-timeout.").Default("0.25").Float64()
 	wrapLargeCounters                   = kingpin.Flag("wrap-large-counters", "Wrap 64-bit counters at 2^53 to avoid floating point rounding.").Default("true").Bool()
 	datasourceURI                       = kingpin.Flag("datasource.uri", "Data source URI, in host:port/dbname form.").Default("").String()
 	datasourceURIFile                   = kingpin.Flag("datasource.uri-file", "Path to a file containing the data source URI. Takes precedence over datasource.uri.").Default("").String()
@@ -220,6 +222,10 @@ func (s *exporterServer) newMetricsHandler(b *bootstrap.Bootstrap) (http.Handler
 		return nil, errDumpMaps
 	}
 
+	if *timeoutOffset < 0 {
+		return nil, fmt.Errorf("invalid value for --timeout-offset, must be >= 0: %v", *timeoutOffset)
+	}
+
 	registry := prometheus.NewRegistry()
 	authHandler, err := config.NewHandler(registry)
 	if err != nil {
@@ -281,10 +287,12 @@ func (s *exporterServer) newMetricsHandler(b *bootstrap.Bootstrap) (http.Handler
 			prometheuscollectors.NewProcessCollector(prometheuscollectors.ProcessCollectorOpts{}),
 		)
 	}
-	b.Handle("/probe", b.MaxRequestsHandler(handleProbe(logger, authHandler, cfg)))
+	timeouts := newScrapeTimeouts(*useScrapeTimeout, *timeoutOffset, logger)
+
+	b.Handle("/probe", b.MaxRequestsHandler(handleProbe(logger, authHandler, cfg, timeouts)))
 	b.Handle("/debug/", http.DefaultServeMux)
 
-	metricsHandler, err := handleMetrics(registry, runtime)
+	metricsHandler, err := handleMetrics(registry, runtime, timeouts)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create metrics handler: %w", err)
 	}
