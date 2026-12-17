@@ -27,5 +27,8 @@ for Grafana:
 $ make build
 ```
 
+To run the alert tests, install `jsonnet` and `promtool` and run `make test`
+from this directory. On Ubuntu, the `prometheus` package includes `promtool`.
+
 For more advanced uses of mixins, see
 https://github.com/monitoring-mixins/docs.
