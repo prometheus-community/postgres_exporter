@@ -323,24 +323,24 @@ See the [github.com/lib/pq](http://github.com/lib/pq) module for other ways to f
 
 ### Adding new metrics
 
-The exporter will attempt to dynamically export additional metrics if they are added in the
-future, but they will be marked as "untyped". Additional metric maps can be easily created
-from Postgres documentation by copying the tables and using the following Python snippet:
+For application-specific SQL queries, use [sql_exporter](https://github.com/burningalchemist/sql_exporter).
+The custom query file described below is deprecated.
 
-```python
-x = """tab separated raw text of a documentation table"""
-for l in StringIO(x):
-    column, ctype, description = l.split('\t')
-    print """"{0}" : {{ prometheus.CounterValue, prometheus.NewDesc("pg_stat_database_{0}", "{2}", nil, nil) }}, """.format(column.strip(), ctype, description.strip())
-```
-Adjust the value of the resultant prometheus value type appropriately. This helps build
-rich self-documenting metrics for the exporter.
+To add a built-in PostgreSQL metric, change the Go code in [collector](collector)
+and rebuild postgres_exporter. For example, [pg_postmaster.go](collector/pg_postmaster.go)
+shows how to expose the server start time.
+
+1. Find the collector for the PostgreSQL view or function you want to monitor.
+   If you need a new collector, register it in `init()` with `registerCollector`.
+2. Define the metric name, help text and labels with `prometheus.NewDesc`.
+3. In `Update`, query PostgreSQL, scan the result and send the metric to the
+   channel with `prometheus.MustNewConstMetric`.
+4. Add a test alongside the collector (see [pg_postmaster_test.go](collector/pg_postmaster_test.go))
+   and run `go test ./collector`.
 
 ### Adding new metrics via a config file (DEPRECATED)
 
-This feature is deprecated in favor of built-in collector functions. For generic SQL database monitoring see the [sql_exporter](https://github.com/burningalchemist/sql_exporter).
-
-The -extend.query-path command-line argument specifies a YAML file containing additional queries to run.
+The `--extend.query-path` command-line argument specifies a YAML file containing additional queries to run.
 Some examples are provided in [queries.yaml](queries.yaml).
 
 ### Disabling default metrics
