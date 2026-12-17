@@ -10,51 +10,59 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+
 package collector
 
 import (
-	"context"
+	"errors"
+	"strings"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
-	"github.com/prometheus/client_golang/prometheus"
-	dto "github.com/prometheus/client_model/go"
-	"github.com/smartystreets/goconvey/convey"
+	"github.com/prometheus/client_golang/prometheus/testutil"
 )
 
 func TestPGLocksCollector(t *testing.T) {
-	db, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatalf("Error opening a stub db connection: %s", err)
-	}
-	defer db.Close()
-
-	inst := &instance{db: db}
-
-	rows := sqlmock.NewRows([]string{"datname", "mode", "count"}).
-		AddRow("test", "exclusivelock", 42)
-
-	mock.ExpectQuery(sanitizeQuery(pgLocksQuery)).WillReturnRows(rows)
-
-	ch := make(chan prometheus.Metric)
-	go func() {
-		defer close(ch)
-		c := PGLocksCollector{}
-		if err := c.Update(context.Background(), inst, ch); err != nil {
-			t.Errorf("Error calling PGLocksCollector.Update: %s", err)
-		}
-	}()
-
-	expected := []MetricResult{
-		{labels: labelMap{"datname": "test", "mode": "exclusivelock"}, value: 42, metricType: dto.MetricType_GAUGE},
-	}
-	convey.Convey("Metrics comparison", t, func() {
-		for _, expect := range expected {
-			m := readMetric(<-ch)
-			convey.So(expect, convey.ShouldResemble, m)
+	columns := []string{"datname", "mode", "count"}
+	t.Run("rows and nulls", func(t *testing.T) {
+		inst, mock := newMockInstance(t, "16.0.0")
+		mock.ExpectQuery(pgLocksQuery).WillReturnRows(sqlmock.NewRows(columns).
+			AddRow("alpha", "sharelock", 3).
+			AddRow("beta", "exclusivelock", 7).
+			AddRow(nil, "sharelock", 8).
+			AddRow("gamma", nil, 9).
+			AddRow("delta", "rowsharelock", nil))
+		if err := testutil.CollectAndCompare(asPrometheusCollector(PGLocksCollector{}, inst), openTestdata(t, "locks/rows.prom")); err != nil {
+			t.Error(err)
 		}
 	})
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("there were unfulfilled exceptions: %s", err)
+	t.Run("no rows", func(t *testing.T) {
+		inst, mock := newMockInstance(t, "16.0.0")
+		mock.ExpectQuery(pgLocksQuery).WillReturnRows(sqlmock.NewRows(columns))
+		if err := testutil.CollectAndCompare(asPrometheusCollector(PGLocksCollector{}, inst), openTestdata(t, "locks/empty.prom")); err != nil {
+			t.Error(err)
+		}
+	})
+	for _, test := range []struct {
+		name  string
+		want  string
+		setup func(sqlmock.Sqlmock)
+	}{
+		{"query error", "query failed", func(mock sqlmock.Sqlmock) { mock.ExpectQuery(pgLocksQuery).WillReturnError(errors.New("query failed")) }},
+		{"scan error", "Scan error", func(mock sqlmock.Sqlmock) {
+			mock.ExpectQuery(pgLocksQuery).WillReturnRows(sqlmock.NewRows(columns).AddRow("alpha", "sharelock", "not an integer"))
+		}},
+		{"iteration error", "iteration failed", func(mock sqlmock.Sqlmock) {
+			mock.ExpectQuery(pgLocksQuery).WillReturnRows(sqlmock.NewRows(columns).AddRow("alpha", "sharelock", 3).RowError(0, errors.New("iteration failed")))
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			inst, mock := newMockInstance(t, "16.0.0")
+			test.setup(mock)
+			err := testutil.CollectAndCompare(asPrometheusCollector(PGLocksCollector{}, inst), openTestdata(t, "locks/empty.prom"))
+			if err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Errorf("error = %v, want %q", err, test.want)
+			}
+		})
 	}
 }
