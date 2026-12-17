@@ -52,6 +52,12 @@ func TestPGStatActivityAutovacuumCollectorSplitsSchemaAndRelation(t *testing.T) 
 		"autovacuum: VACUUM B schema.datacdr",
 		"autovacuum: ANALYZE C schema.datacdr",
 		"autovacuum: BRIN summarize D schema.datacdr",
+		// Anti-wraparound vacuums and BRIN work items carry a suffix after the
+		// relation name (autovacuum.c).
+		"autovacuum: VACUUM ANALYZE E schema.datacdr (to prevent wraparound)",
+		"autovacuum: BRIN summarize F schema.datacdr 4096",
+		// A table name ending in a number is not a BRIN block number.
+		"autovacuum: VACUUM G schema.datacdr 2024",
 	} {
 		conn, err := db.Conn(ctx)
 		if err != nil {
@@ -66,6 +72,26 @@ func TestPGStatActivityAutovacuumCollectorSplitsSchemaAndRelation(t *testing.T) 
 		conn.ExecContext(ctx, query) // fails to parse, only its text is recorded
 	}
 
+	// The labels must not depend on how the exporter's session parses string
+	// literals.
+	for _, scs := range []string{"on", "off"} {
+		t.Run("standard_conforming_strings="+scs, func(t *testing.T) {
+			collectorDB, err := sql.Open("postgres", os.Getenv("DATA_SOURCE_NAME"))
+			if err != nil {
+				t.Fatalf("sql.Open() error = %v", err)
+			}
+			defer collectorDB.Close()
+			collectorDB.SetMaxOpenConns(1)
+			if _, err := collectorDB.ExecContext(ctx, "SET standard_conforming_strings = "+scs); err != nil {
+				t.Fatalf("SET standard_conforming_strings error = %v", err)
+			}
+			assertAutovacuumLabels(t, ctx, collectorDB, datname)
+		})
+	}
+}
+
+func assertAutovacuumLabels(t *testing.T, ctx context.Context, db *sql.DB, datname string) {
+	t.Helper()
 	ch := make(chan prometheus.Metric, 100)
 	c := PGStatActivityAutovacuumCollector{log: promslog.NewNopLogger()}
 	if err := c.Update(ctx, &instance{db: db}, ch); err != nil {
@@ -77,8 +103,12 @@ func TestPGStatActivityAutovacuumCollectorSplitsSchemaAndRelation(t *testing.T) 
 	for m := range ch {
 		got = append(got, readMetric(m).labels)
 	}
-	for _, schemaname := range []string{"mob", "postpaid", "A schema", "B schema", "C schema", "D schema"} {
-		want := labelMap{"datname": datname, "schemaname": schemaname, "relname": "datacdr"}
+	for schemaname, relname := range map[string]string{
+		"mob": "datacdr", "postpaid": "datacdr", "A schema": "datacdr", "B schema": "datacdr",
+		"C schema": "datacdr", "D schema": "datacdr", "E schema": "datacdr", "F schema": "datacdr",
+		"G schema": "datacdr 2024",
+	} {
+		want := labelMap{"datname": datname, "schemaname": schemaname, "relname": relname}
 		if !slices.ContainsFunc(got, func(l labelMap) bool { return maps.Equal(l, want) }) {
 			t.Errorf("no series with labels %v in %v", want, got)
 		}
