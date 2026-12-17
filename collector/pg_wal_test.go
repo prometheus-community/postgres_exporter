@@ -76,7 +76,7 @@ func TestPgWALCollectorZeroSegments(t *testing.T) {
 
 	columns := []string{"segments", "size", "lsn_location_bytes"}
 	rows := sqlmock.NewRows(columns).
-		AddRow(0, nil, 0)
+		AddRow(0, nil, nil)
 	mock.ExpectQuery(sanitizeQuery(pgWALQuery)).WillReturnRows(rows)
 
 	ch := make(chan prometheus.Metric)
@@ -140,5 +140,47 @@ func TestPgWALCollectorErrors(t *testing.T) {
 				t.Errorf("there were unfulfilled exceptions: %s", err)
 			}
 		})
+	}
+}
+
+func TestPgWALCollectorNullLSN(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("Error opening a stub db connection: %s", err)
+	}
+	defer db.Close()
+
+	inst := &instance{db: db}
+
+	columns := []string{"segments", "size", "lsn_location_bytes"}
+	rows := sqlmock.NewRows(columns).
+		AddRow(47, 788529152, nil)
+	mock.ExpectQuery(sanitizeQuery(pgWALQuery)).WillReturnRows(rows)
+
+	ch := make(chan prometheus.Metric)
+	go func() {
+		defer close(ch)
+		c := PGWALCollector{}
+
+		if err := c.Update(context.Background(), inst, ch); err != nil {
+			t.Errorf("Error calling PGWALCollector.Update: %s", err)
+		}
+	}()
+
+	expected := []MetricResult{
+		{labels: labelMap{}, value: 47, metricType: dto.MetricType_GAUGE},
+		{labels: labelMap{}, value: 788529152, metricType: dto.MetricType_GAUGE},
+	}
+
+	convey.Convey("Metrics comparison (null LSN)", t, func() {
+		for _, expect := range expected {
+			m := readMetric(<-ch)
+			convey.So(expect, convey.ShouldResemble, m)
+		}
+		_, ok := <-ch
+		convey.So(ok, convey.ShouldBeFalse)
+	})
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("there were unfulfilled exceptions: %s", err)
 	}
 }

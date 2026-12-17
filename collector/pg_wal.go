@@ -83,7 +83,7 @@ func (c PGWALCollector) Update(ctx context.Context, instance *instance, ch chan<
 
 	var segments uint64
 	var size sql.NullInt64
-	var lsnbytes uint64
+	var lsnbytes sql.NullInt64
 	err := row.Scan(&segments, &size, &lsnbytes)
 	if err != nil {
 		// Some Amazon Aurora PostgreSQL versions reject pg_ls_waldir() as
@@ -103,9 +103,11 @@ func (c PGWALCollector) Update(ctx context.Context, instance *instance, ch chan<
 			pgWALSize,
 			prometheus.GaugeValue, float64(size.Int64),
 		)
+	}
+	if lsnbytes.Valid {
 		ch <- prometheus.MustNewConstMetric(
 			pgWALLSNInBytes,
-			prometheus.GaugeValue, float64(lsnbytes),
+			prometheus.GaugeValue, float64(lsnbytes.Int64),
 		)
 	}
 	return nil
