@@ -57,7 +57,7 @@
           {
             alert: 'PostgreSQLSlowQueries',
             annotations: {
-              description: 'The maximum transaction duration on {{ $labels.instance }} for database {{ $labels.datname }} has stayed above 120 seconds for at least 2 minutes (current value: {{ $value }} seconds).',
+              description: 'The maximum transaction duration on {{ $labels.instance }}{{ with $labels.server }} ({{ . }}){{ end }} for database {{ $labels.datname }} has stayed above 120 seconds for at least 2 minutes (current value: {{ $value }} seconds).',
               summary: 'PostgreSQL long-running transaction.',
             },
             expr: |||

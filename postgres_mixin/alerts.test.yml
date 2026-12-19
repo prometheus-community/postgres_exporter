@@ -24,7 +24,7 @@ tests:
               severity: warning
             exp_annotations:
               summary: PostgreSQL long-running transaction.
-              description: 'The maximum transaction duration on db1:9187 for database orders has stayed above 120 seconds for at least 2 minutes (current value: 300 seconds).'
+              description: 'The maximum transaction duration on db1:9187 (db1:5432) for database orders has stayed above 120 seconds for at least 2 minutes (current value: 300 seconds).'
       - eval_time: 4m
         alertname: PostgreSQLSlowQueries
         exp_alerts: []
@@ -67,12 +67,52 @@ tests:
               severity: warning
             exp_annotations:
               summary: PostgreSQL long-running transaction.
-              description: 'The maximum transaction duration on db1:9187 for database inventory has stayed above 120 seconds for at least 2 minutes (current value: 250 seconds).'
+              description: 'The maximum transaction duration on db1:9187 (db1:5432) for database inventory has stayed above 120 seconds for at least 2 minutes (current value: 250 seconds).'
           - exp_labels:
               datname: orders
               instance: db1:9187
               job: postgres
               server: db1:5432
+              severity: warning
+            exp_annotations:
+              summary: PostgreSQL long-running transaction.
+              description: 'The maximum transaction duration on db1:9187 (db1:5432) for database orders has stayed above 120 seconds for at least 2 minutes (current value: 241 seconds).'
+
+  - name: Distinguish servers and retain the description without a server label
+    interval: 1m
+    input_series:
+      - series: 'pg_stat_activity_max_tx_duration{datname="orders",job="postgres",instance="db1:9187",server="db1:5432",state="active",usename="app"}'
+        values: '121+60x2'
+      - series: 'pg_stat_activity_max_tx_duration{datname="orders",job="postgres",instance="db1:9187",server="db2:5432",state="active",usename="app"}'
+        values: '121+60x2'
+      - series: 'pg_stat_activity_max_tx_duration{datname="orders",job="postgres",instance="db1:9187",state="active",usename="app"}'
+        values: '121+60x2'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: PostgreSQLSlowQueries
+        exp_alerts:
+          - exp_labels:
+              datname: orders
+              instance: db1:9187
+              job: postgres
+              server: db1:5432
+              severity: warning
+            exp_annotations:
+              summary: PostgreSQL long-running transaction.
+              description: 'The maximum transaction duration on db1:9187 (db1:5432) for database orders has stayed above 120 seconds for at least 2 minutes (current value: 241 seconds).'
+          - exp_labels:
+              datname: orders
+              instance: db1:9187
+              job: postgres
+              server: db2:5432
+              severity: warning
+            exp_annotations:
+              summary: PostgreSQL long-running transaction.
+              description: 'The maximum transaction duration on db1:9187 (db2:5432) for database orders has stayed above 120 seconds for at least 2 minutes (current value: 241 seconds).'
+          - exp_labels:
+              datname: orders
+              instance: db1:9187
+              job: postgres
               severity: warning
             exp_annotations:
               summary: PostgreSQL long-running transaction.
