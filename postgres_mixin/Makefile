@@ -19,5 +19,9 @@ lint:
 build:
 	mixtool generate all mixin.libsonnet
 
+.PHONY: test
+test: build
+	promtool test rules alerts.test.yml
+
 clean:
 	rm -rf dashboards_out alerts.yaml rules.yaml
