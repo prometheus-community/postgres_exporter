@@ -5,7 +5,7 @@ issues: [1482]
 subtext: |-
   Migrate dashboards and alerts to the replacement gauges. The deprecated counters
   remain available and are scheduled for removal after v0.23.0.
-  
+
   | Deprecated counter | Replacement gauge |
   | --- | --- |
   | `pg_stat_bgwriter_stats_reset_total` | `pg_stat_bgwriter_stats_reset_timestamp_seconds` |
