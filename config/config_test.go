@@ -58,6 +58,9 @@ func TestNewConfigWithDefaults(t *testing.T) {
 	if got, want := cfg.Collectors[CollectorStatIO], false; got != want {
 		t.Fatalf("Collectors[%q] = %t, want %t", CollectorStatIO, got, want)
 	}
+	if got, want := cfg.Collectors[CollectorStatSLRU], false; got != want {
+		t.Fatalf("Collectors[%q] = %t, want %t", CollectorStatSLRU, got, want)
+	}
 	if got, want := cfg.Collectors[CollectorStatWAL], true; got != want {
 		t.Fatalf("Collectors[%q] = %t, want %t", CollectorStatWAL, got, want)
 	}
