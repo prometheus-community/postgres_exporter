@@ -36,7 +36,7 @@ func TestPGStatIOCollectorIntegration(t *testing.T) {
 	defer db.Close()
 
 	ctx := context.Background()
-	version, err := queryVersion(ctx, db)
+	version, _, err := queryVersion(ctx, db)
 	if err != nil {
 		t.Fatalf("queryVersion() error = %v", err)
 	}
