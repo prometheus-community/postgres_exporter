@@ -1,0 +1,4 @@
+change_type: bug_fix
+component: collector
+note: "replication: report zero lag when the WAL receive position is behind the replay position and the WAL receiver is streaming."
+issues: [1440]

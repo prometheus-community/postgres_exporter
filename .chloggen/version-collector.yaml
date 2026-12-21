@@ -1,0 +1,10 @@
+change_type: breaking
+component: collector
+note: "Move `pg_static` to the default-enabled native `version` collector."
+issues: [1480]
+subtext: |-
+  The metric now drops the legacy `server` and `--constantLabels` labels and emits
+  one series for the first configured data source instead of one per configured
+  data source. Update dashboards and alerts that rely on the old labels or series.
+  `--disable-default-metrics` no longer disables `pg_static`; use
+  `--no-collector.version` instead.
