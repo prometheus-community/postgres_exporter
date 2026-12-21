@@ -61,6 +61,10 @@ scrape_configs:
         replacement: 127.0.0.1:9116  # The postgres exporter's real hostname:port.
 ```
 
+## Selecting collectors per scrape
+
+`/metrics` and `/probe` accept `collect[]` and `exclude[]` URL parameters to restrict a scrape to a subset of the enabled collectors, for example to scrape `stat_statements` from a separate job with a longer interval. See [Selecting collectors per scrape](docs/configuration.md#selecting-collectors-per-scrape).
+
 ## Configuration File
 
 The configuration file controls the behavior of the exporter. It can be set using the `--config.file` command line flag and defaults to `postgres_exporter.yml`. Set `--config.file=""` to run without a configuration file.
@@ -134,6 +138,9 @@ This will build the docker image as `prometheuscommunity/postgres_exporter:${bra
 * `[no-]collector.aurora_stat_optimized_reads_cache`
   Enable the `aurora_stat_optimized_reads_cache` collector (default: disabled).
 
+* `[no-]collector.aurora_stat_system_waits`
+  Enable the `aurora_stat_system_waits` collector (default: disabled).
+
 * `[no-]collector.database`
   Enable the `database` collector (default: enabled).
 
@@ -179,6 +186,9 @@ This will build the docker image as `prometheuscommunity/postgres_exporter:${bra
 * `[no-]collector.stat_database`
   Enable the `stat_database` collector (default: enabled).
 
+* `[no-]collector.stat_io`
+  Enable the `stat_io` collector (default: disabled).
+
 * `[no-]collector.stat_progress_vacuum`
   Enable the `stat_progress_vacuum` collector (default: enabled).
 
@@ -206,6 +216,9 @@ This will build the docker image as `prometheuscommunity/postgres_exporter:${bra
 * `[no-]collector.stat_user_tables`
   Enable the `stat_user_tables` collector (default: enabled).
 
+* `[no-]collector.stat_wal`
+  Enable the `stat_wal` collector (default: enabled).
+
 * `[no-]collector.stat_wal_receiver`
   Enable the `stat_wal_receiver` collector (default: disabled).
 
@@ -214,6 +227,9 @@ This will build the docker image as `prometheuscommunity/postgres_exporter:${bra
 
 * `[no-]collector.statio_user_tables`
   Enable the `statio_user_tables` collector (default: enabled).
+
+* `[no-]collector.version`
+  Enable the `version` collector, which exports `pg_static` (default: enabled).
 
 * `[no-]collector.wal`
   Enable the `wal` collector (default: enabled).
@@ -282,7 +298,8 @@ This will build the docker image as `prometheuscommunity/postgres_exporter:${bra
   `my_pg_hostname:5432/postgres?sslmode=disable`.
 
 * `datasource.uri-file`
-  The same as above but reads the URI from a file.
+  The same as above but reads the URI from a file. Takes precedence over
+  `datasource.uri`.
 
 * `datasource.user-file`
   Reads the username to connect with from a file.
@@ -369,7 +386,23 @@ Settings set by environment variables starting with `PG_` will be overwritten by
 ### Setting the Postgres server's data source name
 
 The PostgreSQL server's [data source name](http://en.wikipedia.org/wiki/Data_source_name)
-must be set via the `DATA_SOURCE_NAME` environment variable.
+is set in one of two ways. The exporter checks them in this order and the first
+one that is set wins:
+
+1. The `DATA_SOURCE_NAME` environment variable: a full DSN (or a comma-separated
+   list of them), credentials included. If it is set, the `--datasource.*` flags
+   and the other `DATA_SOURCE_*` variables are ignored.
+2. The `--datasource.*` flags for the host, port, database and query string
+   (`--datasource.uri` or `--datasource.uri-file`), with the credentials supplied
+   by `DATA_SOURCE_USER` / `DATA_SOURCE_PASS` or by `--datasource.user-file` /
+   `--datasource.pass-file`. A flag takes precedence over the matching
+   deprecated `DATA_SOURCE_*` environment variable, and the `-file` flags take
+   precedence over the plain `DATA_SOURCE_USER` / `DATA_SOURCE_PASS` variables.
+
+There is deliberately no flag for the username or password: command-line
+arguments can be read by other users through `/proc` and, on Kubernetes, through
+the API. Pass them through the environment or through a mounted file with the
+`-file` flags. See [Secrets](docs/secrets.md).
 
 For running it locally on a default Debian/Ubuntu install, this will work (transpose to init script as appropriate):
 
@@ -378,6 +411,12 @@ For running it locally on a default Debian/Ubuntu install, this will work (trans
 Also, you can set a list of sources to scrape different instances from the one exporter setup. Just define a comma separated string.
 
     sudo -u postgres DATA_SOURCE_NAME="port=5432,port=6432" postgres_exporter
+
+Or, without `DATA_SOURCE_NAME`, set a single source with the flags:
+
+    DATA_SOURCE_USER=postgres_exporter postgres_exporter \
+      --datasource.uri="localhost:5432/postgres?sslmode=disable" \
+      --datasource.pass-file=/run/secrets/pg_password
 
 See the [github.com/lib/pq](http://github.com/lib/pq) module for other ways to format the connection string.
 

@@ -1,0 +1,4 @@
+change_type: bug_fix
+component: collector
+note: Return at `--collection-timeout` when a legacy query is stuck on an unresponsive PostgreSQL, and stop starting new namespace queries after the deadline.
+issues: [1456]
