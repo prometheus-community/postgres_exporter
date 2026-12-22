@@ -74,7 +74,7 @@ docker run \
 
 ### Multi-target (`/probe`)
 
-Use an `aws-iam` auth module in the [config file](configuration.md#config-file). Both `region` and `role_arn` are optional: without them the module uses the exporter's own region and credentials, and with `role_arn` it assumes that role to sign the tokens.
+Use an `aws-iam` auth module in the [config file](configuration.md#config-file). Both `region` and `role_arn` are optional: without them the module uses the exporter's own region and credentials, and with `role_arn` it assumes that role to sign the tokens. `--datasource.auth` doesn't apply to probes: a probe with a `userpass` module uses its password.
 
 ```yaml
 auth_modules:

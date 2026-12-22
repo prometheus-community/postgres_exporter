@@ -69,6 +69,9 @@ func handleProbe(logger *slog.Logger, authHandler *config.Handler, baseConfig co
 		// Copy process-level config before setting the per-request target DSN.
 		probeConfig := baseConfig
 		probeConfig.DataSourceNames = []string{dsn.GetConnectionString()}
+		// --datasource.auth is for the exporter's own data source. The auth
+		// module decides how to authenticate to the target.
+		probeConfig.DriverName = ""
 		if authModule.Type == "aws-iam" {
 			probeConfig.DriverName = rdsiam.DriverName(authModule.AWSIAM.Region, authModule.AWSIAM.RoleARN)
 		}
