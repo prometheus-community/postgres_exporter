@@ -362,7 +362,7 @@ flag to use instead. All the DEPRECATED variables will be removed in v0.22.0.
   Path under which to expose metrics when `--web.telemetry-path` is unset. Default is `/metrics`. This environment variable will be removed in postgres_exporter v0.22.0.
 
 * `PG_EXPORTER_DISABLE_DEFAULT_METRICS` (DEPRECATED, use `--disable-default-metrics`)
-  Use only metrics supplied from `queries.yaml`. Value can be `true` or `false`. Default is `false`.
+  Do not log a warning about unsupported PostgreSQL versions. It does not turn off native collectors. Value can be `true` or `false`. Default is `false`.
 
 * `PG_EXPORTER_AUTO_DISCOVER_DATABASES` (DEPRECATED, use `--auto-discover-databases`)
   Whether to discover the databases on a server dynamically. Value can be `true` or `false`. Default is `false`.
