@@ -34,9 +34,11 @@ const (
 	statCheckpointerSubsystem        = config.CollectorStatCheckpointer
 	statDatabaseSubsystem            = config.CollectorStatDatabase
 	statDatabaseConflictsSubsystem   = config.CollectorStatDatabaseConflicts
+	statIOSubsystem                  = config.CollectorStatIO
 	progressVacuumSubsystem          = config.CollectorStatProgressVacuum
 	statReplicationSubsystem         = config.CollectorStatReplication
 	statStatementsSubsystem          = config.CollectorStatStatements
+	statWALSubsystem                 = config.CollectorStatWAL
 	userTableSubsystem               = config.CollectorStatUserTables
 	statWalReceiverSubsystem         = config.CollectorStatWalReceiver
 	statioUserIndexesSubsystem       = config.CollectorStatioUserIndexes

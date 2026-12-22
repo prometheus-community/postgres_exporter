@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/prometheus-community/postgres_exporter/config"
@@ -122,6 +123,7 @@ type PostgresCollector struct {
 	logger     *slog.Logger
 
 	instance                *instance
+	closed                  *atomic.Bool // shared by copies of the collector
 	CollectionTimeout       time.Duration
 	collectorStates         map[string]bool
 	excludeDatabases        []string
@@ -149,6 +151,7 @@ type Option func(*PostgresCollector) error
 // NewPostgresCollector creates a new PostgresCollector.
 func NewPostgresCollector(logger *slog.Logger, excludeDatabases []string, dsn string, filters []string, options ...Option) (*PostgresCollector, error) {
 	p := &PostgresCollector{
+		closed:                  &atomic.Bool{},
 		logger:                  logger,
 		excludeDatabases:        excludeDatabases,
 		collectorStates:         config.DefaultCollectorConfig(),
@@ -305,6 +308,9 @@ func (p PostgresCollector) Describe(ch chan<- *prometheus.Desc) {
 
 // Collect implements the prometheus.Collector interface.
 func (p PostgresCollector) Collect(ch chan<- prometheus.Metric) {
+	if p.closed.Load() {
+		return
+	}
 	// copy the instance so that concurrent scrapes have independent instances
 	inst := p.instance.copy()
 
@@ -321,7 +327,7 @@ func (p PostgresCollector) Collect(ch chan<- prometheus.Metric) {
 	}
 	p.collectFromConnection(ctx, inst, ch, nil)
 
-	if p.databaseDiscovery != nil && p.hasDatabaseScopedCollectors() {
+	if p.databaseDiscovery != nil && !p.closed.Load() && p.hasDatabaseScopedCollectors() {
 		p.collectDiscoveredDatabases(ctx, inst, ch)
 	}
 }
@@ -353,6 +359,9 @@ func (p PostgresCollector) collectDiscoveredDatabases(ctx context.Context, prima
 	}
 
 	collectDatabase := func(ctx context.Context, database string) {
+		if p.closed.Load() {
+			return
+		}
 		inst, err := primary.withDatabase(database)
 		if err != nil {
 			p.logger.Error("failed to build connection for discovered database", "database", database, "err", config.RedactError(err, primary.dsn))
@@ -398,7 +407,9 @@ func (p *PostgresCollector) withCollectors(names map[string]bool) *PostgresColle
 	return &filtered
 }
 
+// Close prevents the collector from starting new database work.
 func (p *PostgresCollector) Close() error {
+	p.closed.Store(true)
 	return p.instance.Close()
 }
 
@@ -461,6 +472,21 @@ func Int32(m sql.NullInt32) float64 {
 		mM = float64(m.Int32)
 	}
 	return mM
+}
+
+// nullFloat64Value returns the value, or 0 if it is NULL. Use it only where
+// NULL really means zero; otherwise skip the metric.
+func nullFloat64Value(value sql.NullFloat64) float64 {
+	if !value.Valid {
+		return 0
+	}
+	return value.Float64
+}
+
+// nullMillisecondsToSeconds converts a millisecond value to seconds, treating
+// NULL as 0 like nullFloat64Value.
+func nullMillisecondsToSeconds(value sql.NullFloat64) float64 {
+	return nullFloat64Value(value) / 1000
 }
 
 func int64CounterValue(value sql.NullInt64, wrap bool) float64 {

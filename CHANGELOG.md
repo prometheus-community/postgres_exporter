@@ -1,4 +1,4 @@
-## main / (unreleased)
+<!-- next version -->
 
 **WARNING: upgrading changes the `pg_static` metric.**
 The default-enabled `version` collector drops the legacy `server` and
@@ -16,6 +16,8 @@ and alerts that rely on the old series or labels, and use
   * The collector is controlled by `--[no-]collector.stat_database_conflicts` instead of `--disable-default-metrics`, and does not apply `--metric-prefix`.
   * Counters are wrapped at `2^53` unless `--no-wrap-large-counters` is set.
 * [CHANGE] Deprecate `pg_stat_bgwriter_stats_reset_total`, `pg_stat_checkpointer_stats_reset_total`, and `pg_stat_database_stats_reset` in favor of their `_stats_reset_timestamp_seconds` gauges; the counters will be removed after v0.23.0, by @je4yfc in https://github.com/prometheus-community/postgres_exporter/pull/1416
+* [FEATURE] Add `stat_wal` collector (enabled by default) exporting WAL generation statistics from `pg_stat_wal` on PostgreSQL 14+ by @JimStavr in https://github.com/prometheus-community/postgres_exporter/pull/1445
+* [FEATURE] Add `stat_io` collector (disabled by default) exporting I/O statistics by backend type, object, and context from `pg_stat_io` on PostgreSQL 16+ by @JimStavr in https://github.com/prometheus-community/postgres_exporter/pull/1445
 * [FEATURE] Add `collect[]` and `exclude[]` parameters to `/metrics` and `/probe` to select collectors per scrape. Unknown names in `exclude[]` are ignored and counted in the new `pg_scrape_exclude_unknown_collectors` metric. Scrape configs that already set these parameters, which were ignored until now, start filtering. #1481
 * [FEATURE] Add `aurora_stat_system_waits` collector for Amazon Aurora PostgreSQL by @megative in https://github.com/prometheus-community/postgres_exporter/pull/1432
 * [ENHANCEMENT] Skip connecting to discovered databases when no database-scoped collector is enabled #1481
