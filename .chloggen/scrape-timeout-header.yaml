@@ -1,0 +1,5 @@
+change_type: enhancement
+component: web
+note: "Add `--collection-timeout.use-scrape-timeout` to bound each scrape by the scrape timeout that Prometheus sends in `X-Prometheus-Scrape-Timeout-Seconds`, minus `--timeout-offset`, up to `--collection-timeout`"
+issues: [1490]
+subtext:
