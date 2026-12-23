@@ -64,11 +64,12 @@ func handleMetrics(exporterMetrics prometheus.Collector, runtime *collector.Runt
 			unfiltered.ServeHTTP(w, r)
 			return
 		}
-		collectors, err := runtime.FilteredCollectorsWithTimeout(include, exclude, timeout)
+		collectors, err := runtime.FilteredCollectors(include, exclude)
 		if err != nil {
 			writeFilterError(w, err)
 			return
 		}
+		collectors = runtime.LimitCollectionTimeout(collectors, timeout)
 		serveScrape(w, r, append([]prometheus.Collector{exporterMetrics}, collectors...)...)
 	}), nil
 }

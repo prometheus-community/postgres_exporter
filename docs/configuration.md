@@ -150,7 +150,7 @@ Flags specific to this exporter:
 | `--config.file` | Path to the [config file](#config-file). Default `postgres_exporter.yml`. |
 | `--collection-timeout` | Per-scrape timeout. Default `1m`. See [Connecting](connecting.md#connection-timeout). |
 | `--collection-timeout.use-scrape-timeout` | Bound each scrape by the `X-Prometheus-Scrape-Timeout-Seconds` header minus `--timeout-offset`, up to `--collection-timeout`. Default `false`. |
-| `--timeout-offset` | Seconds subtracted from the scrape timeout header. Default `0.25`. |
+| `--timeout-offset` | Duration subtracted from the scrape timeout header, at most half of the scrape timeout. Default `250ms`. |
 | `--wrap-large-counters` | Wrap 64-bit counters at 2^53 to avoid floating point rounding. Default `true`. |
 
 ### Flags from the Prometheus toolkit

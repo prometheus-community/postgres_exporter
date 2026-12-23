@@ -55,7 +55,7 @@ The `collect[]` and `exclude[]` parameters described in [Selecting collectors pe
 
 By default it is a single exporter-wide setting: the `scrape_timeout` of a Prometheus job is not used. When several jobs scrape the same exporter with different timeouts, for example with [per-scrape collector selection](configuration.md#selecting-collectors-per-scrape), set it a little below the longest `scrape_timeout`. If PostgreSQL is slow, the shorter jobs then time out as a whole instead of returning partial results.
 
-With `--collection-timeout.use-scrape-timeout`, each scrape is bounded by the `X-Prometheus-Scrape-Timeout-Seconds` header that Prometheus sends, minus `--timeout-offset` (default `0.25` seconds), and `--collection-timeout` only caps it. Every job then gets its own timeout, and a slow scrape returns the collectors that finished in time instead of failing as a whole. This applies to `/metrics` and `/probe`, with or without `collect[]` and `exclude[]`. Without the header, or with an invalid one, `--collection-timeout` is used.
+With `--collection-timeout.use-scrape-timeout`, each scrape is bounded by the `X-Prometheus-Scrape-Timeout-Seconds` header that Prometheus sends, minus `--timeout-offset` (default `250ms`), and `--collection-timeout` only caps it. At most half of the scrape timeout is subtracted, so a `scrape_timeout` close to or below the offset still leaves time to collect. Every job then gets its own timeout, and a slow scrape returns the collectors that finished in time instead of failing as a whole. This applies to `/metrics` and `/probe`, with or without `collect[]` and `exclude[]`. Without the header, or with an invalid one, `--collection-timeout` is used.
 
 ## Running against non-superusers or unusual variants
 

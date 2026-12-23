@@ -192,11 +192,11 @@ func (r *Runtime) CollectionTimeout() time.Duration {
 	return r.collectionTimeout
 }
 
-func (r *Runtime) FilteredCollectorsWithTimeout(include, exclude []string, timeout time.Duration) ([]prometheus.Collector, error) {
-	collectors, err := r.FilteredCollectors(include, exclude)
-	if err != nil || timeout <= 0 || timeout >= r.collectionTimeout {
-		return collectors, err
+func (r *Runtime) LimitCollectionTimeout(collectors []prometheus.Collector, timeout time.Duration) []prometheus.Collector {
+	if timeout <= 0 || timeout >= r.collectionTimeout {
+		return collectors
 	}
+	collectors = slices.Clone(collectors)
 	for i, c := range collectors {
 		switch c := c.(type) {
 		case *exporter.Exporter:
@@ -207,7 +207,7 @@ func (r *Runtime) FilteredCollectorsWithTimeout(include, exclude []string, timeo
 			collectors[i] = &limited
 		}
 	}
-	return collectors, nil
+	return collectors
 }
 
 // Close closes the runtime's collectors, including previously returned collectors.

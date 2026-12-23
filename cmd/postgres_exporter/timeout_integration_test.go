@@ -53,7 +53,7 @@ func TestScrapeTimeoutHeaderIntegration(t *testing.T) {
 	cfg.UserQueriesPath = queriesPath
 	cfg.CollectionTimeout = time.Minute
 
-	enabled := newScrapeTimeouts(true, 0.25, promslog.NewNopLogger())
+	enabled := scrapeTimeouts{enabled: true, offset: 250 * time.Millisecond, logger: promslog.NewNopLogger()}
 	authHandler, err := config.NewHandler(prometheus.NewRegistry())
 	if err != nil {
 		t.Fatalf("NewHandler() error = %v", err)

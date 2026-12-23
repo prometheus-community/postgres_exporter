@@ -18,7 +18,6 @@ import (
 	"math"
 	"net/http"
 	"strconv"
-	"sync/atomic"
 	"time"
 )
 
@@ -27,21 +26,9 @@ const scrapeTimeoutHeader = "X-Prometheus-Scrape-Timeout-Seconds"
 const minScrapeTimeout = time.Millisecond
 
 type scrapeTimeouts struct {
-	enabled       bool
-	offsetSeconds float64
-	logger        *slog.Logger
-	warned        *atomic.Bool
-}
-
-func newScrapeTimeouts(enabled bool, offsetSeconds float64, logger *slog.Logger) scrapeTimeouts {
-	return scrapeTimeouts{enabled: enabled, offsetSeconds: offsetSeconds, logger: logger, warned: &atomic.Bool{}}
-}
-
-func (s scrapeTimeouts) warnOnce(msg string, args ...any) {
-	if s.warned != nil && s.warned.Swap(true) {
-		return
-	}
-	s.logger.Warn(msg, args...)
+	enabled bool
+	offset  time.Duration
+	logger  *slog.Logger
 }
 
 func (s scrapeTimeouts) limit(r *http.Request, collectionTimeout time.Duration) time.Duration {
@@ -54,17 +41,12 @@ func (s scrapeTimeouts) limit(r *http.Request, collectionTimeout time.Duration) 
 	}
 	seconds, err := strconv.ParseFloat(value, 64)
 	if err != nil || math.IsNaN(seconds) || seconds <= 0 {
-		s.warnOnce("Ignoring invalid scrape timeout header", "header", scrapeTimeoutHeader, "value", value)
+		s.logger.Warn("Ignoring invalid scrape timeout header", "header", scrapeTimeoutHeader, "value", value)
 		return collectionTimeout
 	}
-	seconds -= s.offsetSeconds
+	seconds -= min(s.offset.Seconds(), seconds/2)
 	if seconds >= collectionTimeout.Seconds() {
 		return collectionTimeout
 	}
-	timeout := time.Duration(seconds * float64(time.Second))
-	if timeout < minScrapeTimeout {
-		s.warnOnce("Ignoring scrape timeout that leaves no time after --timeout-offset", "header", scrapeTimeoutHeader, "value", value, "timeout_offset_seconds", s.offsetSeconds)
-		return collectionTimeout
-	}
-	return timeout
+	return max(time.Duration(seconds*float64(time.Second)), minScrapeTimeout)
 }

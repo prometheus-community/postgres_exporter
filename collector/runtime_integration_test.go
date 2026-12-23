@@ -39,7 +39,7 @@ func (c sleepCollector) Update(ctx context.Context, _ *instance, _ chan<- promet
 	}
 }
 
-func TestRuntimeFilteredCollectorsWithTimeoutCutsOffNativeCollector(t *testing.T) {
+func TestRuntimeLimitCollectionTimeoutCutsOffNativeCollector(t *testing.T) {
 	dsn := os.Getenv("DATA_SOURCE_NAME")
 	if dsn == "" {
 		t.Skip("DATA_SOURCE_NAME not set")
@@ -62,12 +62,12 @@ func TestRuntimeFilteredCollectorsWithTimeoutCutsOffNativeCollector(t *testing.T
 	runtime.postgresCollector.Collectors[slow] = sleepCollector{duration: 3 * time.Second}
 	runtime.collectorStates[slow] = true
 
-	collectors, err := runtime.FilteredCollectorsWithTimeout([]string{slow, config.CollectorSettings}, nil, time.Second)
+	collectors, err := runtime.FilteredCollectors([]string{slow, config.CollectorSettings}, nil)
 	if err != nil {
-		t.Fatalf("FilteredCollectorsWithTimeout() error = %v", err)
+		t.Fatalf("FilteredCollectors() error = %v", err)
 	}
 	registry := prometheus.NewRegistry()
-	for _, c := range collectors {
+	for _, c := range runtime.LimitCollectionTimeout(collectors, time.Second) {
 		registry.MustRegister(c)
 	}
 
