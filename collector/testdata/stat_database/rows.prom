@@ -1,0 +1,89 @@
+# HELP pg_stat_database_numbackends Number of backends currently connected to this database. This is the only column in this view that returns a value reflecting current state; all other columns return the accumulated values since the last reset.
+# TYPE pg_stat_database_numbackends gauge
+pg_stat_database_numbackends{datid="1",datname="alpha"} 11
+pg_stat_database_numbackends{datid="2",datname="beta"} 31
+pg_stat_database_numbackends{datid="3",datname="epoch"} 51
+# HELP pg_stat_database_xact_commit Number of transactions in this database that have been committed
+# TYPE pg_stat_database_xact_commit counter
+pg_stat_database_xact_commit{datid="1",datname="alpha"} 12
+pg_stat_database_xact_commit{datid="2",datname="beta"} 32
+pg_stat_database_xact_commit{datid="3",datname="epoch"} 52
+# HELP pg_stat_database_xact_rollback Number of transactions in this database that have been rolled back
+# TYPE pg_stat_database_xact_rollback counter
+pg_stat_database_xact_rollback{datid="1",datname="alpha"} 13
+pg_stat_database_xact_rollback{datid="2",datname="beta"} 33
+pg_stat_database_xact_rollback{datid="3",datname="epoch"} 53
+# HELP pg_stat_database_blks_read Number of disk blocks read in this database
+# TYPE pg_stat_database_blks_read counter
+pg_stat_database_blks_read{datid="1",datname="alpha"} 14
+pg_stat_database_blks_read{datid="2",datname="beta"} 34
+pg_stat_database_blks_read{datid="3",datname="epoch"} 54
+# HELP pg_stat_database_blks_hit Number of times disk blocks were found already in the buffer cache, so that a read was not necessary (this only includes hits in the PostgreSQL buffer cache, not the operating system's file system cache)
+# TYPE pg_stat_database_blks_hit counter
+pg_stat_database_blks_hit{datid="1",datname="alpha"} 3275602074
+pg_stat_database_blks_hit{datid="2",datname="beta"} 35
+pg_stat_database_blks_hit{datid="3",datname="epoch"} 55
+# HELP pg_stat_database_tup_returned Number of rows returned by queries in this database
+# TYPE pg_stat_database_tup_returned counter
+pg_stat_database_tup_returned{datid="1",datname="alpha"} 16
+pg_stat_database_tup_returned{datid="2",datname="beta"} 36
+pg_stat_database_tup_returned{datid="3",datname="epoch"} 56
+# HELP pg_stat_database_tup_fetched Number of rows fetched by queries in this database
+# TYPE pg_stat_database_tup_fetched counter
+pg_stat_database_tup_fetched{datid="1",datname="alpha"} 17
+pg_stat_database_tup_fetched{datid="2",datname="beta"} 37
+pg_stat_database_tup_fetched{datid="3",datname="epoch"} 57
+# HELP pg_stat_database_tup_inserted Number of rows inserted by queries in this database
+# TYPE pg_stat_database_tup_inserted counter
+pg_stat_database_tup_inserted{datid="1",datname="alpha"} 18
+pg_stat_database_tup_inserted{datid="2",datname="beta"} 38
+pg_stat_database_tup_inserted{datid="3",datname="epoch"} 58
+# HELP pg_stat_database_tup_updated Number of rows updated by queries in this database
+# TYPE pg_stat_database_tup_updated counter
+pg_stat_database_tup_updated{datid="1",datname="alpha"} 19
+pg_stat_database_tup_updated{datid="2",datname="beta"} 39
+pg_stat_database_tup_updated{datid="3",datname="epoch"} 59
+# HELP pg_stat_database_tup_deleted Number of rows deleted by queries in this database
+# TYPE pg_stat_database_tup_deleted counter
+pg_stat_database_tup_deleted{datid="1",datname="alpha"} 2725688749
+pg_stat_database_tup_deleted{datid="2",datname="beta"} 40
+pg_stat_database_tup_deleted{datid="3",datname="epoch"} 60
+# HELP pg_stat_database_conflicts Number of queries canceled due to conflicts with recovery in this database. (Conflicts occur only on standby servers; see pg_stat_database_conflicts for details.)
+# TYPE pg_stat_database_conflicts counter
+pg_stat_database_conflicts{datid="1",datname="alpha"} 21
+pg_stat_database_conflicts{datid="2",datname="beta"} 41
+pg_stat_database_conflicts{datid="3",datname="epoch"} 61
+# HELP pg_stat_database_temp_files Number of temporary files created by queries in this database. All temporary files are counted, regardless of why the temporary file was created (e.g., sorting or hashing), and regardless of the log_temp_files setting.
+# TYPE pg_stat_database_temp_files counter
+pg_stat_database_temp_files{datid="1",datname="alpha"} 22
+pg_stat_database_temp_files{datid="2",datname="beta"} 42
+pg_stat_database_temp_files{datid="3",datname="epoch"} 62
+# HELP pg_stat_database_temp_bytes Total amount of data written to temporary files by queries in this database. All temporary files are counted, regardless of why the temporary file was created, and regardless of the log_temp_files setting.
+# TYPE pg_stat_database_temp_bytes counter
+pg_stat_database_temp_bytes{datid="1",datname="alpha"} 23
+pg_stat_database_temp_bytes{datid="2",datname="beta"} 43
+pg_stat_database_temp_bytes{datid="3",datname="epoch"} 63
+# HELP pg_stat_database_deadlocks Number of deadlocks detected in this database
+# TYPE pg_stat_database_deadlocks counter
+pg_stat_database_deadlocks{datid="1",datname="alpha"} 24
+pg_stat_database_deadlocks{datid="2",datname="beta"} 44
+pg_stat_database_deadlocks{datid="3",datname="epoch"} 64
+# HELP pg_stat_database_blk_read_time Time spent reading data file blocks by backends in this database, in milliseconds
+# TYPE pg_stat_database_blk_read_time counter
+pg_stat_database_blk_read_time{datid="1",datname="alpha"} 25.25
+pg_stat_database_blk_read_time{datid="2",datname="beta"} 45.25
+pg_stat_database_blk_read_time{datid="3",datname="epoch"} 65.25
+# HELP pg_stat_database_blk_write_time Time spent writing data file blocks by backends in this database, in milliseconds
+# TYPE pg_stat_database_blk_write_time counter
+pg_stat_database_blk_write_time{datid="1",datname="alpha"} 26.75
+pg_stat_database_blk_write_time{datid="2",datname="beta"} 46.75
+pg_stat_database_blk_write_time{datid="3",datname="epoch"} 66.75
+# HELP pg_stat_database_stats_reset Deprecated: use pg_stat_database_stats_reset_timestamp_seconds instead. Time at which these statistics were last reset
+# TYPE pg_stat_database_stats_reset counter
+pg_stat_database_stats_reset{datid="1",datname="alpha"} 1685059842
+pg_stat_database_stats_reset{datid="2",datname="beta"} 0
+pg_stat_database_stats_reset{datid="3",datname="epoch"} 0
+# HELP pg_stat_database_stats_reset_timestamp_seconds Unix timestamp in seconds at which these statistics were last reset
+# TYPE pg_stat_database_stats_reset_timestamp_seconds gauge
+pg_stat_database_stats_reset_timestamp_seconds{datid="1",datname="alpha"} 1685059842
+pg_stat_database_stats_reset_timestamp_seconds{datid="3",datname="epoch"} 0
