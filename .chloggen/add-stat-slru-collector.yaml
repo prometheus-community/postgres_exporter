@@ -1,0 +1,4 @@
+change_type: new_component
+component: collector
+note: "Add `stat_slru` collector (disabled by default) exporting SLRU cache statistics from `pg_stat_slru` on PostgreSQL 13+"
+issues: [1507]

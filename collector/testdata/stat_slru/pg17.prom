@@ -1,0 +1,24 @@
+# HELP pg_stat_slru_blks_exists_total Number of blocks checked for existence for this SLRU.
+# TYPE pg_stat_slru_blks_exists_total counter
+pg_stat_slru_blks_exists_total{name="transaction"} 5
+# HELP pg_stat_slru_blks_hit_total Number of times disk blocks were found already in the SLRU, so that a read was not necessary.
+# TYPE pg_stat_slru_blks_hit_total counter
+pg_stat_slru_blks_hit_total{name="transaction"} 2
+# HELP pg_stat_slru_blks_read_total Number of disk blocks read for this SLRU.
+# TYPE pg_stat_slru_blks_read_total counter
+pg_stat_slru_blks_read_total{name="transaction"} 3
+# HELP pg_stat_slru_blks_written_total Number of disk blocks written for this SLRU.
+# TYPE pg_stat_slru_blks_written_total counter
+pg_stat_slru_blks_written_total{name="transaction"} 4
+# HELP pg_stat_slru_blks_zeroed_total Number of blocks zeroed during initializations.
+# TYPE pg_stat_slru_blks_zeroed_total counter
+pg_stat_slru_blks_zeroed_total{name="transaction"} 1
+# HELP pg_stat_slru_flushes_total Number of flushes of dirty data for this SLRU.
+# TYPE pg_stat_slru_flushes_total counter
+pg_stat_slru_flushes_total{name="transaction"} 6
+# HELP pg_stat_slru_stats_reset_timestamp_seconds Unix timestamp in seconds at which these statistics were last reset.
+# TYPE pg_stat_slru_stats_reset_timestamp_seconds gauge
+pg_stat_slru_stats_reset_timestamp_seconds{name="transaction"} 1.7e+09
+# HELP pg_stat_slru_truncates_total Number of truncates for this SLRU.
+# TYPE pg_stat_slru_truncates_total counter
+pg_stat_slru_truncates_total{name="transaction"} 7

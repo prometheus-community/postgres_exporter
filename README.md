@@ -195,6 +195,9 @@ This will build the docker image as `prometheuscommunity/postgres_exporter:${bra
 * `[no-]collector.stat_replication`
   Enable the `stat_replication` collector (default: enabled).
 
+* `[no-]collector.stat_slru`
+  Enable the `stat_slru` collector (default: disabled).
+
 * `[no-]collector.stat_statements`
   Enable the `stat_statements` collector (default: disabled).
 
