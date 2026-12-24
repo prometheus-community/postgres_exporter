@@ -1,0 +1,8 @@
+change_type: bug_fix
+component: mixin
+note: "Make the `PostgresTablesNotVaccumed` alert fire. It compared the evaluation time with itself, so it never did."
+issues: [1519]
+subtext: |-
+  After you update the mixin rules, the alert fires for each table that has had more dead rows than the
+  autovacuum threshold for 30 minutes and was not vacuumed in the last 10 hours. Its description now names
+  the table, and the alert keeps the `instance` label.
