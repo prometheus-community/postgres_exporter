@@ -222,18 +222,22 @@
           {
             alert: 'PostgresTablesNotVaccumed',
             annotations: {
-              description: '{{ $labels.instance }} tables have not been vacuumed recently within the last hour, which may lead to performance degradation.',
+              description: 'Table {{ $labels.schemaname }}.{{ $labels.relname }} in database {{ $labels.datname }} on {{ $labels.instance }} has more dead rows than the autovacuum threshold and has not been vacuumed in the last 10 hours, which may lead to performance degradation.',
               summary: 'PostgreSQL tables not vacuumed.',
             },
             expr: |||
-              group without(pod, instance)(
-                timestamp(
+              group without(pod)(
+                (
                   pg_stat_user_tables_n_dead_tup{} >
                     pg_stat_user_tables_n_live_tup{}
                       * on(%(agg)s) group_left pg_settings_autovacuum_vacuum_scale_factor{}
                       + on(%(agg)s) group_left pg_settings_autovacuum_vacuum_threshold{}
                 )
-                < time() - 36000
+                unless (
+                  pg_stat_user_tables_last_vacuum{} >= time() - 36000
+                  or
+                  pg_stat_user_tables_last_autovacuum{} >= time() - 36000
+                )
               )
             ||| % $._config { agg: std.join(', ', $._config.groupLabels + $._config.instanceLabels) },
             'for': '30m',
