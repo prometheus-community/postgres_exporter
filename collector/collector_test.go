@@ -429,3 +429,18 @@ func assertResetFamily(t *testing.T, exposition, legacy, canonical, labels strin
 		}
 	}
 }
+
+// collectedMetrics replays a single Update for registration and gathering.
+type collectedMetrics []prometheus.Metric
+
+func (ms collectedMetrics) Describe(ch chan<- *prometheus.Desc) {
+	for _, m := range ms {
+		ch <- m.Desc()
+	}
+}
+
+func (ms collectedMetrics) Collect(ch chan<- prometheus.Metric) {
+	for _, m := range ms {
+		ch <- m
+	}
+}
