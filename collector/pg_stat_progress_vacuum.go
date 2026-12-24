@@ -117,6 +117,10 @@ var (
 	// running in the currently connected database. For cross-database vacuums, pg_class
 	// cannot be used (it is per-database and OIDs can collide), so we fall back to the
 	// raw OID as text to guarantee uniqueness across concurrent vacuums.
+	//
+	// For autovacuum and vacuums of other roles, relid and all params are NULL unless the
+	// exporter's role has pg_read_all_stats. Such rows carry no data, and two of them in
+	// one database would produce duplicate series, so they are skipped.
 	statProgressVacuumQuery = `SELECT
 		d.datname,
 		COALESCE(
@@ -135,7 +139,9 @@ var (
 		pg_stat_get_progress_info('VACUUM'::text)
 		s(pid, datid, relid, param1, param2, param3, param4, param5, param6, param7, param8, param9, param10, param11, param12, param13, param14, param15, param16, param17, param18, param19, param20)
 	LEFT JOIN
-		pg_database d ON s.datid = d.oid`
+		pg_database d ON s.datid = d.oid
+	WHERE
+		s.relid IS NOT NULL`
 )
 
 func (c *PGStatProgressVacuumCollector) Update(ctx context.Context, instance *instance, ch chan<- prometheus.Metric) error {
