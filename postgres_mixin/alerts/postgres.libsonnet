@@ -177,7 +177,7 @@
               summary: 'PostgreSQL replication lagging more than 1 hour.',
             },
             expr: |||
-              (pg_replication_lag{} > 3600) and on (%(agg)s) (pg_replication_is_replica{} == 1)
+              (pg_replication_lag_seconds{} > 3600) and on (%(agg)s) (pg_replication_is_replica{} == 1)
             ||| % $._config { agg: std.join(', ', $._config.groupLabels + $._config.instanceLabels) },
             'for': '5m',
             labels: {

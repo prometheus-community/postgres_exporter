@@ -1,0 +1,7 @@
+change_type: bug_fix
+component: mixin
+note: "Use `pg_replication_lag_seconds` in the `PostgresReplicationLaggingMore1Hour` alert, which queried a metric that the exporter does not expose."
+issues: [1510]
+subtext: |-
+  The alert could not fire before. After you update the mixin rules, it fires for replicas
+  that have been more than 1 hour behind for 5 minutes.
