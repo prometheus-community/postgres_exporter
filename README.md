@@ -213,6 +213,9 @@ This will build the docker image as `prometheuscommunity/postgres_exporter:${bra
 * `--collector.stat_statements.exclude_users`
   Comma-separated list of user names to exclude from `pg_stat_statements` metrics. Default is none.
 
+* `[no-]collector.stat_statements_info`
+  Enable the `stat_statements_info` collector (default: disabled).
+
 * `[no-]collector.stat_user_tables`
   Enable the `stat_user_tables` collector (default: enabled).
 

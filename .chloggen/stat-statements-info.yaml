@@ -1,0 +1,18 @@
+# One of: breaking, deprecation, new_component, enhancement, bug_fix.
+change_type: new_component
+
+# One of: collector, config, web, mixin, build, all.
+# Put specific collector names in note.
+component: collector
+
+# A short user-facing description. new_component and enhancement render as [FEATURE].
+note: Add `stat_statements_info` collector (disabled by default) exporting the number of `pg_stat_statements` evictions and the last reset time from `pg_stat_statements_info` on PostgreSQL 14+.
+
+# One or more issue or PR numbers. Add the PR number after opening it.
+issues: [1511]
+
+# Optional Markdown with upgrade instructions, warnings, tables, or examples.
+# Use subtext: |- for multiline text without a trailing newline.
+# For breaking/deprecation entries, this appears above the release's entry list.
+# For other entries, this appears beneath the entry.
+subtext:
