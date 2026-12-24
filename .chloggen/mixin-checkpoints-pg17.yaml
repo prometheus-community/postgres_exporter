@@ -1,0 +1,6 @@
+change_type: bug_fix
+component: mixin
+note: "Make the `PostgresTooManyCheckpointsRequested` alert work on PostgreSQL 17 and later, where the checkpoint metrics have new names"
+issues: [1517]
+subtext: |-
+  On PostgreSQL 17 and later the alert needs `--collector.stat_checkpointer`, which is disabled by default.

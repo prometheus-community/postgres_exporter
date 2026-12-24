@@ -251,6 +251,10 @@
               rate(pg_stat_bgwriter_checkpoints_timed_total{}[5m]) /
               (rate(pg_stat_bgwriter_checkpoints_timed_total{}[5m]) + rate(pg_stat_bgwriter_checkpoints_req_total{}[5m]))
               < 0.5
+              or
+              rate(pg_stat_checkpointer_num_timed_total{}[5m]) /
+              (rate(pg_stat_checkpointer_num_timed_total{}[5m]) + rate(pg_stat_checkpointer_num_requested_total{}[5m]))
+              < 0.5
             |||,
             'for': '5m',
             labels: {
