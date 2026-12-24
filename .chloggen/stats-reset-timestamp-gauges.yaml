@@ -1,0 +1,4 @@
+change_type: bug_fix
+component: collector
+note: "Expose statistics reset times as Unix-second gauges named `pg_stat_bgwriter_stats_reset_timestamp_seconds`, `pg_stat_checkpointer_stats_reset_timestamp_seconds`, and `pg_stat_database_stats_reset_timestamp_seconds`."
+issues: [1482]

@@ -1,0 +1,4 @@
+change_type: bug_fix
+component: collector
+note: "process_idle: export histograms for every `state` and `application_name` group and succeed with no metrics when there are no idle sessions."
+issues: [1497]

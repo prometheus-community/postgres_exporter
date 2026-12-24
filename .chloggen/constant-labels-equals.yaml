@@ -1,0 +1,4 @@
+change_type: bug_fix
+component: config
+note: "Allow `=` characters in `--constantLabels` values instead of dropping those labels."
+issues: [1444]
