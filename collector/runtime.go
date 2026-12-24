@@ -20,6 +20,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/prometheus-community/postgres_exporter/config"
 	"github.com/prometheus-community/postgres_exporter/exporter"
@@ -30,7 +31,17 @@ type Runtime struct {
 	exporter          *exporter.Exporter
 	postgresCollector *PostgresCollector
 	collectorStates   map[string]bool
+	collectionTimeout time.Duration
 	logger            *slog.Logger
+}
+
+type timeoutExporter struct {
+	*exporter.Exporter
+	timeout time.Duration
+}
+
+func (e timeoutExporter) Collect(ch chan<- prometheus.Metric) {
+	e.CollectWithTimeout(ch, e.timeout)
 }
 
 // scrapeExcludeUnknownDesc reports how many names in the exclude filter of a
@@ -67,9 +78,10 @@ func NewRuntime(validatedConfig config.ValidatedConfig, logger *slog.Logger) (*R
 	collectorStates := config.DefaultCollectorConfig()
 	maps.Copy(collectorStates, cfg.Collectors)
 	runtime := &Runtime{
-		exporter:        exporterCollector,
-		collectorStates: collectorStates,
-		logger:          logger,
+		exporter:          exporterCollector,
+		collectorStates:   collectorStates,
+		collectionTimeout: cfg.CollectionTimeout,
+		logger:            logger,
 	}
 
 	if len(cfg.DataSourceNames) == 0 {
@@ -174,6 +186,28 @@ func (r *Runtime) FilteredCollectors(include, exclude []string) ([]prometheus.Co
 		collectors = append(collectors, r.postgresCollector.withCollectors(selected))
 	}
 	return collectors, nil
+}
+
+func (r *Runtime) CollectionTimeout() time.Duration {
+	return r.collectionTimeout
+}
+
+func (r *Runtime) LimitCollectionTimeout(collectors []prometheus.Collector, timeout time.Duration) []prometheus.Collector {
+	if timeout <= 0 || timeout >= r.collectionTimeout {
+		return collectors
+	}
+	collectors = slices.Clone(collectors)
+	for i, c := range collectors {
+		switch c := c.(type) {
+		case *exporter.Exporter:
+			collectors[i] = timeoutExporter{Exporter: c, timeout: timeout}
+		case *PostgresCollector:
+			limited := *c
+			limited.CollectionTimeout = timeout
+			collectors[i] = &limited
+		}
+	}
+	return collectors
 }
 
 // Close closes the runtime's collectors, including previously returned collectors.
