@@ -141,6 +141,9 @@ This will build the docker image as `prometheuscommunity/postgres_exporter:${bra
 * `[no-]collector.aurora_stat_system_waits`
   Enable the `aurora_stat_system_waits` collector (default: disabled).
 
+* `[no-]collector.buffercache_summary`
+  Enable the `buffercache_summary` collector, which needs the `pg_buffercache` extension and PostgreSQL 16 or later (default: disabled).
+
 * `[no-]collector.database`
   Enable the `database` collector (default: enabled).
 
@@ -153,6 +156,9 @@ This will build the docker image as `prometheuscommunity/postgres_exporter:${bra
 * `[no-]collector.long_running_transactions`
   Enable the `long_running_transactions` collector (default: disabled).
 
+* `--collector.long_running_transactions.threshold`
+  Minimum transaction duration to consider long running. Default is `1m`.
+
 * `[no-]collector.postmaster`
    Enable the `postmaster` collector (default: disabled).
 
@@ -164,6 +170,9 @@ This will build the docker image as `prometheuscommunity/postgres_exporter:${bra
 
 * `[no-]collector.replication_slots`
   Enable the `replication_slots` collector (default: enabled).
+
+* `[no-]collector.roles`
+  Enable the `roles` collector, which exports each role's connection limit labelled by role name (default: enabled).
 
 * `[no-]collector.settings`
   Enable the `settings` collector (default: enabled).
