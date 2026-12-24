@@ -31,5 +31,7 @@ for Grafana:
 $ make build
 ```
 
+To test the generated alerts, install `promtool` and run `make test`.
+
 For more advanced uses of mixins, see
 https://github.com/monitoring-mixins/docs.
