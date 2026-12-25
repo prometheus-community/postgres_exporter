@@ -39,9 +39,11 @@ const (
 	// cannot make a single scrape open more connections than it can spare.
 	DefaultAutoDiscoverDatabasesMaxConcurrency int = 10
 
-	DefaultPGStatStatementsIncludeQuery bool = false
-	DefaultPGStatStatementsQueryLength  uint = 120
-	DefaultPGStatStatementsLimit        uint = 100
+	DefaultPGStatStatementsIncludeBlockMetrics bool = false
+	DefaultPGStatStatementsIncludeWALMetrics   bool = false
+	DefaultPGStatStatementsIncludeQuery        bool = false
+	DefaultPGStatStatementsQueryLength         uint = 120
+	DefaultPGStatStatementsLimit               uint = 100
 )
 
 const (
@@ -132,11 +134,13 @@ func (v ValidatedConfig) Config() Config {
 }
 
 type PGStatStatementsConfig struct {
-	IncludeQuery     bool
-	QueryLength      uint
-	Limit            uint
-	ExcludeDatabases []string
-	ExcludeUsers     []string
+	IncludeBlockMetrics bool
+	IncludeWALMetrics   bool
+	IncludeQuery        bool
+	QueryLength         uint
+	Limit               uint
+	ExcludeDatabases    []string
+	ExcludeUsers        []string
 }
 
 type LongRunningTransactionsConfig struct {
@@ -154,9 +158,11 @@ func NewConfigWithDefaults() Config {
 			Threshold: DefaultLongRunningTransactionsThreshold,
 		},
 		PGStatStatements: PGStatStatementsConfig{
-			IncludeQuery: DefaultPGStatStatementsIncludeQuery,
-			QueryLength:  DefaultPGStatStatementsQueryLength,
-			Limit:        DefaultPGStatStatementsLimit,
+			IncludeBlockMetrics: DefaultPGStatStatementsIncludeBlockMetrics,
+			IncludeWALMetrics:   DefaultPGStatStatementsIncludeWALMetrics,
+			IncludeQuery:        DefaultPGStatStatementsIncludeQuery,
+			QueryLength:         DefaultPGStatStatementsQueryLength,
+			Limit:               DefaultPGStatStatementsLimit,
 		},
 	}
 }

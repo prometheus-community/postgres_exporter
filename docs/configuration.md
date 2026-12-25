@@ -99,10 +99,19 @@ By default `stat_statements` labels its metrics with the query ID only, not the 
 | Flag | Default | Effect |
 |---|---|---|
 | `--collector.stat_statements.include_query` | off | Emits an extra `pg_stat_statements_query_id` metric mapping each query ID to its query text, so you can join IDs back to queries. Off by default because the text may contain literals from your queries. |
+| `--collector.stat_statements.include_block_metrics` | off | Adds ten counters per user, database and query ID. Shared and local blocks each report hits, reads, blocks dirtied and blocks written. Temporary blocks report reads and writes. |
+| `--collector.stat_statements.include_wal_metrics` | off | Adds `pg_stat_statements_wal_records_total`, `pg_stat_statements_wal_fpi_total` (full-page images) and `pg_stat_statements_wal_bytes_total` per user, database and query ID on PostgreSQL 13+ with matching extension columns. Ignored on earlier versions. |
 | `--collector.stat_statements.query_length` | 120 | Maximum length of the query text above, in characters. |
 | `--collector.stat_statements.limit` | 100 | Maximum number of statements returned per scrape, ordered by total execution time. The main lever on cardinality. |
 | `--collector.stat_statements.exclude_databases` | none | Comma-separated database names to skip. |
 | `--collector.stat_statements.exclude_users` | none | Comma-separated user names to skip — useful for excluding the monitoring role's own queries. |
+
+Neither option requires query text. With block counters enabled, use the following PromQL for the shared buffer hit percentage per statement over five minutes. Statements with no hits or reads have an undefined percentage.
+
+```promql
+100 * rate(pg_stat_statements_shared_blks_hit_total[5m])
+/ (rate(pg_stat_statements_shared_blks_hit_total[5m]) + rate(pg_stat_statements_shared_blks_read_total[5m]))
+```
 
 Collectors fail independently: if one errors — a missing extension, an unsupported version, insufficient privileges — its metrics are absent and the error is logged, but the rest of the scrape still succeeds.
 

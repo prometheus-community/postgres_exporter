@@ -1,0 +1,6 @@
+change_type: enhancement
+component: collector
+note: "stat_statements: add optional per-query block and WAL counters"
+issues: [1270]
+subtext: |-
+  Enable block counters with `--collector.stat_statements.include_block_metrics` and WAL counters on PostgreSQL 13+ with `--collector.stat_statements.include_wal_metrics`. Both default to off.
