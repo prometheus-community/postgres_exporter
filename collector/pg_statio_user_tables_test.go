@@ -13,145 +13,83 @@
 package collector
 
 import (
-	"context"
+	"errors"
+	"strings"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
-	"github.com/prometheus/client_golang/prometheus"
-	dto "github.com/prometheus/client_model/go"
-	"github.com/smartystreets/goconvey/convey"
+	"github.com/prometheus/client_golang/prometheus/testutil"
 )
 
+var statioUserTablesColumns = []string{
+	"datname",
+	"schemaname",
+	"relname",
+	"heap_blks_read",
+	"heap_blks_hit",
+	"idx_blks_read",
+	"idx_blks_hit",
+	"toast_blks_read",
+	"toast_blks_hit",
+	"tidx_blks_read",
+	"tidx_blks_hit",
+}
+
 func TestPGStatIOUserTablesCollector(t *testing.T) {
-	db, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatalf("Error opening a stub db connection: %s", err)
-	}
-	defer db.Close()
-
-	inst := &instance{db: db}
-
-	columns := []string{
-		"datname",
-		"schemaname",
-		"relname",
-		"heap_blks_read",
-		"heap_blks_hit",
-		"idx_blks_read",
-		"idx_blks_hit",
-		"toast_blks_read",
-		"toast_blks_hit",
-		"tidx_blks_read",
-		"tidx_blks_hit",
-	}
-	rows := sqlmock.NewRows(columns).
-		AddRow("postgres",
-			"public",
-			"a_table",
-			1,
-			2,
-			3,
-			4,
-			5,
-			6,
-			7,
-			8)
-	mock.ExpectQuery(sanitizeQuery(statioUserTablesQuery)).WillReturnRows(rows)
-	ch := make(chan prometheus.Metric)
-	go func() {
-		defer close(ch)
-		c := PGStatIOUserTablesCollector{}
-
-		if err := c.Update(context.Background(), inst, ch); err != nil {
-			t.Errorf("Error calling PGStatIOUserTablesCollector.Update: %s", err)
-		}
-	}()
-
-	expected := []MetricResult{
-		{labels: labelMap{"datname": "postgres", "schemaname": "public", "relname": "a_table"}, metricType: dto.MetricType_COUNTER, value: 1},
-		{labels: labelMap{"datname": "postgres", "schemaname": "public", "relname": "a_table"}, metricType: dto.MetricType_COUNTER, value: 2},
-		{labels: labelMap{"datname": "postgres", "schemaname": "public", "relname": "a_table"}, metricType: dto.MetricType_COUNTER, value: 3},
-		{labels: labelMap{"datname": "postgres", "schemaname": "public", "relname": "a_table"}, metricType: dto.MetricType_COUNTER, value: 4},
-		{labels: labelMap{"datname": "postgres", "schemaname": "public", "relname": "a_table"}, metricType: dto.MetricType_COUNTER, value: 5},
-		{labels: labelMap{"datname": "postgres", "schemaname": "public", "relname": "a_table"}, metricType: dto.MetricType_COUNTER, value: 6},
-		{labels: labelMap{"datname": "postgres", "schemaname": "public", "relname": "a_table"}, metricType: dto.MetricType_COUNTER, value: 7},
-		{labels: labelMap{"datname": "postgres", "schemaname": "public", "relname": "a_table"}, metricType: dto.MetricType_COUNTER, value: 8},
-	}
-
-	convey.Convey("Metrics comparison", t, func() {
-		for _, expect := range expected {
-			m := readMetric(<-ch)
-			convey.So(expect, convey.ShouldResemble, m)
+	t.Run("rows", func(t *testing.T) {
+		inst, mock := newMockInstance(t, "16.0.0")
+		mock.ExpectQuery(statioUserTablesQuery).WillReturnRows(sqlmock.NewRows(statioUserTablesColumns).
+			AddRow("postgres", "public", "a_table", 1, 2, 3, 4, 5, 6, 7, 8).
+			AddRow("app", "sales", "orders", 11, 12, 13, 14, 15, 16, 17, 18))
+		if err := testutil.CollectAndCompare(asPrometheusCollector(PGStatIOUserTablesCollector{}, inst), openTestdata(t, "statio_user_tables/rows.prom")); err != nil {
+			t.Error(err)
 		}
 	})
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("there were unfulfilled exceptions: %s", err)
-	}
+	t.Run("no rows", func(t *testing.T) {
+		inst, mock := newMockInstance(t, "16.0.0")
+		mock.ExpectQuery(statioUserTablesQuery).WillReturnRows(sqlmock.NewRows(statioUserTablesColumns))
+		if err := testutil.CollectAndCompare(asPrometheusCollector(PGStatIOUserTablesCollector{}, inst), openTestdata(t, "statio_user_tables/empty.prom")); err != nil {
+			t.Error(err)
+		}
+	})
 }
 
 func TestPGStatIOUserTablesCollectorNullValues(t *testing.T) {
-	db, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatalf("Error opening a stub db connection: %s", err)
+	inst, mock := newMockInstance(t, "16.0.0")
+	mock.ExpectQuery(statioUserTablesQuery).WillReturnRows(sqlmock.NewRows(statioUserTablesColumns).
+		AddRow(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil))
+	if err := testutil.CollectAndCompare(asPrometheusCollector(PGStatIOUserTablesCollector{}, inst), openTestdata(t, "statio_user_tables/nulls.prom")); err != nil {
+		t.Error(err)
 	}
-	defer db.Close()
+}
 
-	inst := &instance{db: db}
-
-	columns := []string{
-		"datname",
-		"schemaname",
-		"relname",
-		"heap_blks_read",
-		"heap_blks_hit",
-		"idx_blks_read",
-		"idx_blks_hit",
-		"toast_blks_read",
-		"toast_blks_hit",
-		"tidx_blks_read",
-		"tidx_blks_hit",
-	}
-	rows := sqlmock.NewRows(columns).
-		AddRow(nil,
-			nil,
-			nil,
-			nil,
-			nil,
-			nil,
-			nil,
-			nil,
-			nil,
-			nil,
-			nil)
-	mock.ExpectQuery(sanitizeQuery(statioUserTablesQuery)).WillReturnRows(rows)
-	ch := make(chan prometheus.Metric)
-	go func() {
-		defer close(ch)
-		c := PGStatIOUserTablesCollector{}
-
-		if err := c.Update(context.Background(), inst, ch); err != nil {
-			t.Errorf("Error calling PGStatIOUserTablesCollector.Update: %s", err)
-		}
-	}()
-
-	expected := []MetricResult{
-		{labels: labelMap{"datname": "unknown", "schemaname": "unknown", "relname": "unknown"}, metricType: dto.MetricType_COUNTER, value: 0},
-		{labels: labelMap{"datname": "unknown", "schemaname": "unknown", "relname": "unknown"}, metricType: dto.MetricType_COUNTER, value: 0},
-		{labels: labelMap{"datname": "unknown", "schemaname": "unknown", "relname": "unknown"}, metricType: dto.MetricType_COUNTER, value: 0},
-		{labels: labelMap{"datname": "unknown", "schemaname": "unknown", "relname": "unknown"}, metricType: dto.MetricType_COUNTER, value: 0},
-		{labels: labelMap{"datname": "unknown", "schemaname": "unknown", "relname": "unknown"}, metricType: dto.MetricType_COUNTER, value: 0},
-		{labels: labelMap{"datname": "unknown", "schemaname": "unknown", "relname": "unknown"}, metricType: dto.MetricType_COUNTER, value: 0},
-		{labels: labelMap{"datname": "unknown", "schemaname": "unknown", "relname": "unknown"}, metricType: dto.MetricType_COUNTER, value: 0},
-		{labels: labelMap{"datname": "unknown", "schemaname": "unknown", "relname": "unknown"}, metricType: dto.MetricType_COUNTER, value: 0},
-	}
-
-	convey.Convey("Metrics comparison", t, func() {
-		for _, expect := range expected {
-			m := readMetric(<-ch)
-			convey.So(expect, convey.ShouldResemble, m)
-		}
-	})
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("there were unfulfilled exceptions: %s", err)
+func TestPGStatIOUserTablesCollectorErrors(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		want  string
+		setup func(sqlmock.Sqlmock)
+	}{
+		{"query error", "query failed", func(mock sqlmock.Sqlmock) {
+			mock.ExpectQuery(statioUserTablesQuery).WillReturnError(errors.New("query failed"))
+		}},
+		{"scan error", "Scan error", func(mock sqlmock.Sqlmock) {
+			mock.ExpectQuery(statioUserTablesQuery).WillReturnRows(sqlmock.NewRows(statioUserTablesColumns).
+				AddRow("postgres", "public", "a_table", "not an integer", 2, 3, 4, 5, 6, 7, 8))
+		}},
+		{"iteration error", "iteration failed", func(mock sqlmock.Sqlmock) {
+			mock.ExpectQuery(statioUserTablesQuery).WillReturnRows(sqlmock.NewRows(statioUserTablesColumns).
+				AddRow("postgres", "public", "a_table", 1, 2, 3, 4, 5, 6, 7, 8).
+				AddRow("app", "sales", "orders", 11, 12, 13, 14, 15, 16, 17, 18).
+				RowError(1, errors.New("iteration failed")))
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			inst, mock := newMockInstance(t, "16.0.0")
+			test.setup(mock)
+			err := testutil.CollectAndCompare(asPrometheusCollector(PGStatIOUserTablesCollector{}, inst), openTestdata(t, "statio_user_tables/empty.prom"))
+			if err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Errorf("error = %v, want %q", err, test.want)
+			}
+		})
 	}
 }

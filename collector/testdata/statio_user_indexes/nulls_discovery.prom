@@ -1,0 +1,6 @@
+# HELP pg_statio_user_indexes_idx_blks_hit_total Number of buffer hits in this index
+# TYPE pg_statio_user_indexes_idx_blks_hit_total counter
+pg_statio_user_indexes_idx_blks_hit_total{datname="postgres",indexrelname="unknown",relname="unknown",schemaname="unknown"} 0
+# HELP pg_statio_user_indexes_idx_blks_read_total Number of disk blocks read from this index
+# TYPE pg_statio_user_indexes_idx_blks_read_total counter
+pg_statio_user_indexes_idx_blks_read_total{datname="postgres",indexrelname="unknown",relname="unknown",schemaname="unknown"} 0
