@@ -1,0 +1,24 @@
+# HELP pg_statio_user_tables_heap_blocks_hit Number of buffer hits in this table
+# TYPE pg_statio_user_tables_heap_blocks_hit counter
+pg_statio_user_tables_heap_blocks_hit{datname="unknown",relname="unknown",schemaname="unknown"} 0
+# HELP pg_statio_user_tables_heap_blocks_read Number of disk blocks read from this table
+# TYPE pg_statio_user_tables_heap_blocks_read counter
+pg_statio_user_tables_heap_blocks_read{datname="unknown",relname="unknown",schemaname="unknown"} 0
+# HELP pg_statio_user_tables_idx_blocks_hit Number of buffer hits in all indexes on this table
+# TYPE pg_statio_user_tables_idx_blocks_hit counter
+pg_statio_user_tables_idx_blocks_hit{datname="unknown",relname="unknown",schemaname="unknown"} 0
+# HELP pg_statio_user_tables_idx_blocks_read Number of disk blocks read from all indexes on this table
+# TYPE pg_statio_user_tables_idx_blocks_read counter
+pg_statio_user_tables_idx_blocks_read{datname="unknown",relname="unknown",schemaname="unknown"} 0
+# HELP pg_statio_user_tables_tidx_blocks_hit Number of buffer hits in this table's TOAST table indexes (if any)
+# TYPE pg_statio_user_tables_tidx_blocks_hit counter
+pg_statio_user_tables_tidx_blocks_hit{datname="unknown",relname="unknown",schemaname="unknown"} 0
+# HELP pg_statio_user_tables_tidx_blocks_read Number of disk blocks read from this table's TOAST table indexes (if any)
+# TYPE pg_statio_user_tables_tidx_blocks_read counter
+pg_statio_user_tables_tidx_blocks_read{datname="unknown",relname="unknown",schemaname="unknown"} 0
+# HELP pg_statio_user_tables_toast_blocks_hit Number of buffer hits in this table's TOAST table (if any)
+# TYPE pg_statio_user_tables_toast_blocks_hit counter
+pg_statio_user_tables_toast_blocks_hit{datname="unknown",relname="unknown",schemaname="unknown"} 0
+# HELP pg_statio_user_tables_toast_blocks_read Number of disk blocks read from this table's TOAST table (if any)
+# TYPE pg_statio_user_tables_toast_blocks_read counter
+pg_statio_user_tables_toast_blocks_read{datname="unknown",relname="unknown",schemaname="unknown"} 0

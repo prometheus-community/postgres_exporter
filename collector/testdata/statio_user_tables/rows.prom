@@ -1,0 +1,32 @@
+# HELP pg_statio_user_tables_heap_blocks_hit Number of buffer hits in this table
+# TYPE pg_statio_user_tables_heap_blocks_hit counter
+pg_statio_user_tables_heap_blocks_hit{datname="app",relname="orders",schemaname="sales"} 12
+pg_statio_user_tables_heap_blocks_hit{datname="postgres",relname="a_table",schemaname="public"} 2
+# HELP pg_statio_user_tables_heap_blocks_read Number of disk blocks read from this table
+# TYPE pg_statio_user_tables_heap_blocks_read counter
+pg_statio_user_tables_heap_blocks_read{datname="app",relname="orders",schemaname="sales"} 11
+pg_statio_user_tables_heap_blocks_read{datname="postgres",relname="a_table",schemaname="public"} 1
+# HELP pg_statio_user_tables_idx_blocks_hit Number of buffer hits in all indexes on this table
+# TYPE pg_statio_user_tables_idx_blocks_hit counter
+pg_statio_user_tables_idx_blocks_hit{datname="app",relname="orders",schemaname="sales"} 14
+pg_statio_user_tables_idx_blocks_hit{datname="postgres",relname="a_table",schemaname="public"} 4
+# HELP pg_statio_user_tables_idx_blocks_read Number of disk blocks read from all indexes on this table
+# TYPE pg_statio_user_tables_idx_blocks_read counter
+pg_statio_user_tables_idx_blocks_read{datname="app",relname="orders",schemaname="sales"} 13
+pg_statio_user_tables_idx_blocks_read{datname="postgres",relname="a_table",schemaname="public"} 3
+# HELP pg_statio_user_tables_tidx_blocks_hit Number of buffer hits in this table's TOAST table indexes (if any)
+# TYPE pg_statio_user_tables_tidx_blocks_hit counter
+pg_statio_user_tables_tidx_blocks_hit{datname="app",relname="orders",schemaname="sales"} 18
+pg_statio_user_tables_tidx_blocks_hit{datname="postgres",relname="a_table",schemaname="public"} 8
+# HELP pg_statio_user_tables_tidx_blocks_read Number of disk blocks read from this table's TOAST table indexes (if any)
+# TYPE pg_statio_user_tables_tidx_blocks_read counter
+pg_statio_user_tables_tidx_blocks_read{datname="app",relname="orders",schemaname="sales"} 17
+pg_statio_user_tables_tidx_blocks_read{datname="postgres",relname="a_table",schemaname="public"} 7
+# HELP pg_statio_user_tables_toast_blocks_hit Number of buffer hits in this table's TOAST table (if any)
+# TYPE pg_statio_user_tables_toast_blocks_hit counter
+pg_statio_user_tables_toast_blocks_hit{datname="app",relname="orders",schemaname="sales"} 16
+pg_statio_user_tables_toast_blocks_hit{datname="postgres",relname="a_table",schemaname="public"} 6
+# HELP pg_statio_user_tables_toast_blocks_read Number of disk blocks read from this table's TOAST table (if any)
+# TYPE pg_statio_user_tables_toast_blocks_read counter
+pg_statio_user_tables_toast_blocks_read{datname="app",relname="orders",schemaname="sales"} 15
+pg_statio_user_tables_toast_blocks_read{datname="postgres",relname="a_table",schemaname="public"} 5
