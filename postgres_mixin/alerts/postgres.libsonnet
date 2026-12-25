@@ -128,8 +128,8 @@
             },
             expr: |||
               avg without(pod, instance)
-              (rate(pg_stat_database_xact_rollback{%(dbNameFilter)s}[5m]) /
-              (rate(pg_stat_database_xact_commit{%(dbNameFilter)s}[5m]) + rate(pg_stat_database_xact_rollback{%(dbNameFilter)s}[5m]))) > 0.10
+              (rate(pg_stat_database_xact_rollback{%(dbNameFilter)s, %(postgresExporterSelector)s}[5m]) /
+              (rate(pg_stat_database_xact_commit{%(dbNameFilter)s, %(postgresExporterSelector)s}[5m]) + rate(pg_stat_database_xact_rollback{%(dbNameFilter)s, %(postgresExporterSelector)s}[5m]))) > 0.10
             ||| % $._config,
             'for': '5m',
             labels: {
@@ -143,7 +143,7 @@
               summary: 'PostgreSQL has high number of deadlocks.',
             },
             expr: |||
-              max without(pod, instance) (rate(pg_stat_database_deadlocks{%(dbNameFilter)s}[5m]) * 60) > 5
+              max without(pod, instance) (rate(pg_stat_database_deadlocks{%(dbNameFilter)s, %(postgresExporterSelector)s}[5m]) * 60) > 5
             ||| % $._config,
             'for': '5m',
             labels: {
@@ -158,10 +158,10 @@
             },
             expr: |||
               max by(datname, %(agg)s) (
-                (pg_locks_count{%(dbNameFilter)s}) 
+                (pg_locks_count{%(dbNameFilter)s, %(postgresExporterSelector)s}) 
                 /
                 on(%(aggWithoutServer)s) group_left(server) (
-                  pg_settings_max_locks_per_transaction{} * pg_settings_max_connections{}
+                  pg_settings_max_locks_per_transaction{%(postgresExporterSelector)s} * pg_settings_max_connections{%(postgresExporterSelector)s}
                 )
               ) > 0.20
             ||| % $._config { agg: std.join(',', $._config.groupLabels + $._config.instanceLabels), aggWithoutServer: std.join(',', std.filter(function(x) x != "server", $._config.groupLabels + $._config.instanceLabels)) },
@@ -177,7 +177,7 @@
               summary: 'PostgreSQL replication lagging more than 1 hour.',
             },
             expr: |||
-              (pg_replication_lag_seconds{} > 3600) and on (%(agg)s) (pg_replication_is_replica{} == 1)
+              (pg_replication_lag_seconds{%(postgresExporterSelector)s} > 3600) and on (%(agg)s) (pg_replication_is_replica{%(postgresExporterSelector)s} == 1)
             ||| % $._config { agg: std.join(', ', $._config.groupLabels + $._config.instanceLabels) },
             'for': '5m',
             labels: {
@@ -190,7 +190,7 @@
               description: '{{ $labels.instance }} has replication slots that are not used, which might lead to replication lag or data inconsistency.',
               summary: 'PostgreSQL has unused replication slots.',
             },
-            expr: 'pg_replication_slots_active{} == 0',
+            expr: 'pg_replication_slots_active{%(postgresExporterSelector)s} == 0' % $._config,
             'for': '30m',
             labels: {
               severity: 'critical',
@@ -202,7 +202,7 @@
               description: '{{ $labels.instance }} replication role has changed. Verify if this is expected or if it indicates a failover.',
               summary: 'PostgreSQL replication role change detected.',
             },
-            expr: 'pg_replication_is_replica{} and changes(pg_replication_is_replica{}[1m]) > 0',
+            expr: 'pg_replication_is_replica{%(postgresExporterSelector)s} and changes(pg_replication_is_replica{%(postgresExporterSelector)s}[1m]) > 0' % $._config,
             labels: {
               severity: 'warning',
             },
@@ -213,7 +213,7 @@
               description: '{{ $labels.instance }} exporter is experiencing errors. Verify exporter health and configuration.',
               summary: 'PostgreSQL exporter errors detected.',
             },
-            expr: 'pg_exporter_last_scrape_error{} > 0',
+            expr: 'pg_exporter_last_scrape_error{%(postgresExporterSelector)s} > 0' % $._config,
             'for': '30m',
             labels: {
               severity: 'critical',
@@ -248,14 +248,14 @@
               summary: 'PostgreSQL too many checkpoints requested.',
             },
             expr: |||
-              rate(pg_stat_bgwriter_checkpoints_timed_total{}[5m]) /
-              (rate(pg_stat_bgwriter_checkpoints_timed_total{}[5m]) + rate(pg_stat_bgwriter_checkpoints_req_total{}[5m]))
+              rate(pg_stat_bgwriter_checkpoints_timed_total{%(postgresExporterSelector)s}[5m]) /
+              (rate(pg_stat_bgwriter_checkpoints_timed_total{%(postgresExporterSelector)s}[5m]) + rate(pg_stat_bgwriter_checkpoints_req_total{%(postgresExporterSelector)s}[5m]))
               < 0.5
               or
-              rate(pg_stat_checkpointer_num_timed_total{}[5m]) /
-              (rate(pg_stat_checkpointer_num_timed_total{}[5m]) + rate(pg_stat_checkpointer_num_requested_total{}[5m]))
+              rate(pg_stat_checkpointer_num_timed_total{%(postgresExporterSelector)s}[5m]) /
+              (rate(pg_stat_checkpointer_num_timed_total{%(postgresExporterSelector)s}[5m]) + rate(pg_stat_checkpointer_num_requested_total{%(postgresExporterSelector)s}[5m]))
               < 0.5
-            |||,
+            ||| % $._config,
             'for': '5m',
             labels: {
               severity: 'warning',

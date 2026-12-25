@@ -1,0 +1,4 @@
+change_type: bug_fix
+component: mixin
+note: "Apply `postgresExporterSelector` to all alerts except `PostgresTablesNotVaccumed`. Eight alerts ignored it and also fired for exporters that it does not select."
+issues: []
