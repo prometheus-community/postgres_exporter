@@ -143,6 +143,10 @@ const (
 	ORDER BY seconds_total DESC
 	LIMIT %s;`
 
+	// Since PostgreSQL 14 a statement has separate top-level and nested entries
+	// (the toplevel column) with the same user, database and queryid. Those three
+	// are the metric labels, so this query and the PG17 one sum the entries.
+	// Only the cut text is aggregated: full texts would inflate temporary files.
 	pgStatStatementsQuery_PG13 = `SELECT
 		pg_get_userbyid(userid) as user,
 		pg_database.datname,
@@ -153,7 +157,13 @@ const (
 		pg_stat_statements.rows as rows_total,
 		pg_stat_statements.blk_read_time / 1000.0 as block_read_seconds_total,
 		pg_stat_statements.blk_write_time / 1000.0 as block_write_seconds_total
-		FROM pg_stat_statements(%t)
+		FROM (
+		SELECT userid, dbid, queryid, MIN(LEFT(query, %d)) AS query,
+			SUM(calls)::bigint AS calls, SUM(total_exec_time) AS total_exec_time, SUM(rows)::bigint AS rows,
+			SUM(blk_read_time) AS blk_read_time, SUM(blk_write_time) AS blk_write_time
+			FROM pg_stat_statements(%t)
+			GROUP BY userid, dbid, queryid
+		) AS pg_stat_statements
 	JOIN pg_database
 		ON pg_database.oid = pg_stat_statements.dbid
 	WHERE
@@ -176,7 +186,13 @@ const (
 		pg_stat_statements.rows as rows_total,
 		pg_stat_statements.shared_blk_read_time / 1000.0 as block_read_seconds_total,
 		pg_stat_statements.shared_blk_write_time / 1000.0 as block_write_seconds_total
-		FROM pg_stat_statements(%t)
+		FROM (
+		SELECT userid, dbid, queryid, MIN(LEFT(query, %d)) AS query,
+			SUM(calls)::bigint AS calls, SUM(total_exec_time) AS total_exec_time, SUM(rows)::bigint AS rows,
+			SUM(shared_blk_read_time) AS shared_blk_read_time, SUM(shared_blk_write_time) AS shared_blk_write_time
+			FROM pg_stat_statements(%t)
+			GROUP BY userid, dbid, queryid
+		) AS pg_stat_statements
 	JOIN pg_database
 		ON pg_database.oid = pg_stat_statements.dbid
 	WHERE
@@ -205,9 +221,9 @@ func (c PGStatStatementsCollector) Update(ctx context.Context, instance *instanc
 	var query string
 	switch {
 	case instance.version.GE(semver.MustParse("17.0.0")):
-		query = fmt.Sprintf(pgStatStatementsQuery_PG17, querySelect, c.includeQueryStatement, databaseFilter, userFilter, statementLimit)
+		query = fmt.Sprintf(pgStatStatementsQuery_PG17, querySelect, c.statementLength, c.includeQueryStatement, databaseFilter, userFilter, statementLimit)
 	case instance.version.GE(semver.MustParse("13.0.0")):
-		query = fmt.Sprintf(pgStatStatementsQuery_PG13, querySelect, c.includeQueryStatement, databaseFilter, userFilter, statementLimit)
+		query = fmt.Sprintf(pgStatStatementsQuery_PG13, querySelect, c.statementLength, c.includeQueryStatement, databaseFilter, userFilter, statementLimit)
 	default:
 		query = fmt.Sprintf(pgStatStatementsQuery, querySelect, databaseFilter, userFilter, statementLimit)
 	}
