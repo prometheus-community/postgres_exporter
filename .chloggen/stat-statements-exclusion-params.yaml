@@ -1,4 +1,4 @@
 change_type: enhancement
 component: collector
 note: "stat_statements: pass excluded databases and users to PostgreSQL as query parameters instead of quoting them into the SQL text"
-issues: []
+issues: [1530]
