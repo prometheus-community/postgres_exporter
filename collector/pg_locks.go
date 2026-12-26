@@ -50,6 +50,11 @@ var (
 	// belong to a database (a transaction ID or a shared object) has no usable
 	// pg_locks.database, so it is counted for the database of the waiting
 	// session. Granted locks keep using pg_locks.database as before.
+	//
+	// The session's database comes from pg_stat_get_activity() and not from
+	// the pg_stat_activity view, because reading the view takes an
+	// AccessShareLock on it in the exporter's own database, which would show
+	// up as one more accesssharelock than before.
 	pgLocksQuery = `
 		SELECT 
 		  pg_database.datname as datname,
@@ -78,7 +83,7 @@ var (
 		      count(*) AS count 
 		    FROM 
 		      pg_locks l 
-		      LEFT JOIN pg_stat_activity a ON a.pid = l.pid 
+		      LEFT JOIN pg_stat_get_activity(NULL) a ON a.pid = l.pid 
 		    GROUP BY 
 		      1, 
 		      2

@@ -27,6 +27,20 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
+// openLocksTestDB opens the test database. The pool is closed in a cleanup
+// and not with defer, because cleanups run after the test function returns
+// and the ones registered later still need the pool.
+func openLocksTestDB(t *testing.T) *sql.DB {
+	t.Helper()
+
+	db, err := sql.Open("postgres", os.Getenv("DATA_SOURCE_NAME"))
+	if err != nil {
+		t.Fatalf("sql.Open() error = %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	return db
+}
+
 func collectLocksCount(t *testing.T, db *sql.DB, datname, mode string) float64 {
 	t.Helper()
 
@@ -100,17 +114,18 @@ func blockOnSecondSession(t *testing.T, db *sql.DB, holder, waiter string) {
 	t.Cleanup(func() {
 		cancel()
 		<-done
+		// End both transactions before the connections go back to the pool.
+		// Otherwise the first one keeps holding its locks, and a later
+		// cleanup such as DROP TABLE waits on them.
+		_, _ = first.ExecContext(context.Background(), "ROLLBACK")
 		_ = first.Close()
+		_, _ = second.ExecContext(context.Background(), "ROLLBACK")
 		_ = second.Close()
 	})
 }
 
 func TestPGLocksCollectorCountsRowLockWait(t *testing.T) {
-	db, err := sql.Open("postgres", os.Getenv("DATA_SOURCE_NAME"))
-	if err != nil {
-		t.Fatalf("sql.Open() error = %v", err)
-	}
-	defer db.Close()
+	db := openLocksTestDB(t)
 
 	var datname string
 	if err := db.QueryRow("SELECT current_database()").Scan(&datname); err != nil {
@@ -137,11 +152,7 @@ func TestPGLocksCollectorCountsRowLockWait(t *testing.T) {
 }
 
 func TestPGLocksCollectorCountsSharedObjectLockWait(t *testing.T) {
-	db, err := sql.Open("postgres", os.Getenv("DATA_SOURCE_NAME"))
-	if err != nil {
-		t.Fatalf("sql.Open() error = %v", err)
-	}
-	defer db.Close()
+	db := openLocksTestDB(t)
 
 	var datname string
 	if err := db.QueryRow("SELECT current_database()").Scan(&datname); err != nil {
