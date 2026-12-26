@@ -29,6 +29,7 @@ import (
 type Runtime struct {
 	exporter          *exporter.Exporter
 	postgresCollector *PostgresCollector
+	scrapeStatus      *scrapeStatus
 	collectorStates   map[string]bool
 	logger            *slog.Logger
 }
@@ -73,6 +74,7 @@ func NewRuntime(validatedConfig config.ValidatedConfig, logger *slog.Logger) (*R
 	}
 
 	if len(cfg.DataSourceNames) == 0 {
+		runtime.scrapeStatus = &scrapeStatus{}
 		return runtime, nil
 	}
 
@@ -112,6 +114,8 @@ func (r *Runtime) Collectors() []prometheus.Collector {
 	collectors := []prometheus.Collector{r.exporter}
 	if r.postgresCollector != nil {
 		collectors = append(collectors, r.postgresCollector)
+	} else if r.scrapeStatus != nil {
+		collectors = append(collectors, r.scrapeStatus)
 	}
 	return collectors
 }
@@ -169,9 +173,12 @@ func (r *Runtime) FilteredCollectors(include, exclude []string) ([]prometheus.Co
 			return nil, errors.New("exclude filter removes every enabled collector")
 		}
 		collectors = append(collectors, r.exporter, unknownExcludedCollectors(len(unknown)))
+		if r.postgresCollector == nil && r.scrapeStatus != nil {
+			collectors = append(collectors, r.scrapeStatus)
+		}
 	}
 	if r.postgresCollector != nil {
-		collectors = append(collectors, r.postgresCollector.withCollectors(selected))
+		collectors = append(collectors, r.postgresCollector.withCollectors(selected, len(include) == 0))
 	}
 	return collectors, nil
 }

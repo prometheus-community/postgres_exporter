@@ -123,7 +123,10 @@ type PostgresCollector struct {
 	logger     *slog.Logger
 
 	instance                *instance
-	closed                  *atomic.Bool // shared by copies of the collector
+	closed                  *atomic.Bool  // shared by copies of the collector
+	scrapeStatus            *scrapeStatus // shared by copies of the collector
+	reportScrapeStatus      bool
+	setupInstance           func(context.Context, *instance) error
 	CollectionTimeout       time.Duration
 	collectorStates         map[string]bool
 	excludeDatabases        []string
@@ -152,6 +155,8 @@ type Option func(*PostgresCollector) error
 func NewPostgresCollector(logger *slog.Logger, excludeDatabases []string, dsn string, filters []string, options ...Option) (*PostgresCollector, error) {
 	p := &PostgresCollector{
 		closed:                  &atomic.Bool{},
+		scrapeStatus:            &scrapeStatus{},
+		reportScrapeStatus:      true,
 		logger:                  logger,
 		excludeDatabases:        excludeDatabases,
 		collectorStates:         config.DefaultCollectorConfig(),
@@ -297,6 +302,9 @@ func WithWrapLargeCounters(wrap bool) Option {
 
 // Describe implements the prometheus.Collector interface.
 func (p PostgresCollector) Describe(ch chan<- *prometheus.Desc) {
+	if p.reportScrapeStatus && p.scrapeStatus != nil {
+		p.scrapeStatus.describe(ch)
+	}
 	if p.databaseDiscovery != nil {
 		ch <- scrapeDurationDescWithDatname
 		ch <- scrapeSuccessDescWithDatname
@@ -311,6 +319,8 @@ func (p PostgresCollector) Collect(ch chan<- prometheus.Metric) {
 	if p.closed.Load() {
 		return
 	}
+	begin := time.Now()
+
 	// copy the instance so that concurrent scrapes have independent instances
 	inst := p.instance.copy()
 
@@ -319,16 +329,29 @@ func (p PostgresCollector) Collect(ch chan<- prometheus.Metric) {
 	defer cancel()
 
 	// Set up the database connection for the collector.
-	err := inst.setup(ctx)
+	var err error
+	if p.setupInstance != nil {
+		err = p.setupInstance(ctx, inst)
+	} else {
+		err = inst.setup(ctx)
+	}
 	defer inst.Close()
 	if err != nil {
 		p.logger.Error("Error opening connection to database", "err", config.RedactError(err, inst.dsn))
+		if p.reportScrapeStatus && p.scrapeStatus != nil {
+			p.scrapeStatus.collect(ch, time.Since(begin), false, true)
+		}
 		return
 	}
-	p.collectFromConnection(ctx, inst, ch, nil)
+	hasError := p.collectFromConnection(ctx, inst, ch, nil)
 
 	if p.databaseDiscovery != nil && !p.closed.Load() && p.hasDatabaseScopedCollectors() {
-		p.collectDiscoveredDatabases(ctx, inst, ch)
+		if p.collectDiscoveredDatabases(ctx, inst, ch) {
+			hasError = true
+		}
+	}
+	if p.reportScrapeStatus && p.scrapeStatus != nil {
+		p.scrapeStatus.collect(ch, time.Since(begin), true, hasError)
 	}
 }
 
@@ -351,13 +374,14 @@ func (p PostgresCollector) hasDatabaseScopedCollectors() bool {
 // connection slots. ctx carries the single deadline for the whole call, so a
 // server with more databases than fit in one batch cannot make the overall
 // scrape run past CollectionTimeout.
-func (p PostgresCollector) collectDiscoveredDatabases(ctx context.Context, primary *instance, ch chan<- prometheus.Metric) {
+func (p PostgresCollector) collectDiscoveredDatabases(ctx context.Context, primary *instance, ch chan<- prometheus.Metric) bool {
 	databases, err := discoverDatabases(ctx, primary.getDB(), p.databaseDiscovery.includeDatabases, p.databaseDiscovery.excludeDatabases)
 	if err != nil {
 		p.logger.Error("failed to discover databases", "err", config.RedactError(err, primary.dsn))
-		return
+		return true
 	}
 
+	var hasError atomic.Bool
 	collectDatabase := func(ctx context.Context, database string) {
 		if p.closed.Load() {
 			return
@@ -365,23 +389,30 @@ func (p PostgresCollector) collectDiscoveredDatabases(ctx context.Context, prima
 		inst, err := primary.withDatabase(database)
 		if err != nil {
 			p.logger.Error("failed to build connection for discovered database", "database", database, "err", config.RedactError(err, primary.dsn))
+			hasError.Store(true)
 			return
 		}
 		defer inst.Close()
 		if err := inst.setup(ctx); err != nil {
 			p.logger.Error("failed to connect to discovered database", "database", database, "err", config.RedactError(err, inst.dsn))
+			hasError.Store(true)
 			return
 		}
 		scope := databaseScope
-		p.collectFromConnection(ctx, inst, ch, &scope)
+		if p.collectFromConnection(ctx, inst, ch, &scope) {
+			hasError.Store(true)
+		}
 	}
 	forEachDatabase(ctx, databases, p.databaseDiscovery.maxConcurrency, collectDatabase)
+	return hasError.Load()
 }
 
 // collectFromConnection runs the Collectors matching scope against inst,
 // sending their metrics to ch. A nil scope runs every Collector.
-func (p PostgresCollector) collectFromConnection(ctx context.Context, inst *instance, ch chan<- prometheus.Metric, scope *collectorScope) {
+// It returns true if any collector returned a non-ErrNoData error.
+func (p PostgresCollector) collectFromConnection(ctx context.Context, inst *instance, ch chan<- prometheus.Metric, scope *collectorScope) bool {
 	includeDatname := p.databaseDiscovery != nil
+	var hasError atomic.Bool
 	wg := sync.WaitGroup{}
 	for name, c := range p.Collectors {
 		if scope != nil && factories[name].scope != *scope {
@@ -390,14 +421,18 @@ func (p PostgresCollector) collectFromConnection(ctx context.Context, inst *inst
 		wg.Add(1)
 		go func(name string, c Collector) {
 			defer wg.Done()
-			execute(ctx, name, c, inst, ch, p.logger, includeDatname)
+			if err := execute(ctx, name, c, inst, ch, p.logger, includeDatname); err != nil && !IsNoDataError(err) {
+				hasError.Store(true)
+			}
 		}(name, c)
 	}
 	wg.Wait()
+	return hasError.Load()
 }
 
-func (p *PostgresCollector) withCollectors(names map[string]bool) *PostgresCollector {
+func (p *PostgresCollector) withCollectors(names map[string]bool, reportScrapeStatus bool) *PostgresCollector {
 	filtered := *p
+	filtered.reportScrapeStatus = reportScrapeStatus
 	filtered.Collectors = make(map[string]Collector, len(names))
 	for name := range names {
 		if c, ok := p.Collectors[name]; ok {
@@ -413,7 +448,7 @@ func (p *PostgresCollector) Close() error {
 	return p.instance.Close()
 }
 
-func execute(ctx context.Context, name string, c Collector, instance *instance, ch chan<- prometheus.Metric, logger *slog.Logger, includeDatname bool) {
+func execute(ctx context.Context, name string, c Collector, instance *instance, ch chan<- prometheus.Metric, logger *slog.Logger, includeDatname bool) error {
 	begin := time.Now()
 	// Buffer the collector's metrics so that nothing is exposed if Update fails
 	// part way through, e.g. after some rows were already processed.
@@ -457,6 +492,7 @@ func execute(ctx context.Context, name string, c Collector, instance *instance, 
 	}
 	ch <- prometheus.MustNewConstMetric(durationDesc, prometheus.GaugeValue, duration.Seconds(), labels...)
 	ch <- prometheus.MustNewConstMetric(successDesc, prometheus.GaugeValue, success, labels...)
+	return err
 }
 
 // ErrNoData indicates the collector found no data to collect, but had no other error.
