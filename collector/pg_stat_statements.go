@@ -82,6 +82,9 @@ func NewPGStatStatementsCollector(collectorCfg collectorConfig) (Collector, erro
 }
 
 var (
+	statementPG13 = semver.MustParse("13.0.0")
+	statementPG17 = semver.MustParse("17.0.0")
+
 	statStatementsCallsTotal = prometheus.NewDesc(
 		prometheus.BuildFQName(namespace, statStatementsSubsystem, "calls_total"),
 		"Number of times executed",
@@ -237,7 +240,7 @@ func (c PGStatStatementsCollector) Update(ctx context.Context, instance *instanc
 	if c.includeBlockMetrics {
 		counters = append(counters, statementBlockCounters...)
 	}
-	includeWAL := c.includeWALMetrics && instance.version.GE(semver.MustParse("13.0.0"))
+	includeWAL := c.includeWALMetrics && instance.version.GE(statementPG13)
 	if includeWAL {
 		counters = append(counters, statementWALCounters...)
 	}
@@ -258,9 +261,9 @@ func (c PGStatStatementsCollector) Update(ctx context.Context, instance *instanc
 
 	var query string
 	switch {
-	case instance.version.GE(semver.MustParse("17.0.0")):
+	case instance.version.GE(statementPG17):
 		query = fmt.Sprintf(pgStatStatementsQuery_PG17, querySelect, c.includeQueryStatement, databaseFilter, userFilter, statementLimit)
-	case instance.version.GE(semver.MustParse("13.0.0")):
+	case instance.version.GE(statementPG13):
 		query = fmt.Sprintf(pgStatStatementsQuery_PG13, querySelect, c.includeQueryStatement, databaseFilter, userFilter, statementLimit)
 	default:
 		query = fmt.Sprintf(pgStatStatementsQuery, querySelect, databaseFilter, userFilter, statementLimit)
