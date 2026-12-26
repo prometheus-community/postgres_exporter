@@ -125,14 +125,20 @@ func (c *PGStatWalReceiverCollector) Update(ctx context.Context, instance *insta
 	}
 
 	hasFlushedLSN := hasFlushedLSNRows.Next()
+	closeErr := hasFlushedLSNRows.Close()
+	if err := hasFlushedLSNRows.Err(); err != nil {
+		return err
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+
 	var query string
 	if hasFlushedLSN {
 		query = fmt.Sprintf(pgStatWalReceiverQueryTemplate, "(flushed_lsn - '0/0') % (2^52)::bigint as flushed_lsn,\n")
 	} else {
 		query = fmt.Sprintf(pgStatWalReceiverQueryTemplate, "")
 	}
-
-	hasFlushedLSNRows.Close()
 
 	rows, err := db.QueryContext(ctx, query)
 	if err != nil {
