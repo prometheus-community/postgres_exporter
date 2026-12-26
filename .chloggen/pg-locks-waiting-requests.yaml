@@ -1,0 +1,18 @@
+# One of: breaking, deprecation, new_component, enhancement, bug_fix.
+change_type: bug_fix
+
+# One of: collector, config, web, mixin, build, all.
+# Put specific collector names in note.
+component: collector
+
+# A short user-facing description. new_component and enhancement render as [FEATURE].
+note: "locks: count lock requests that are still waiting and have no database in `pg_locks`, such as a row-lock wait on a transaction ID, in `pg_locks_count` for the database of the waiting session"
+
+# One or more issue or PR numbers. Add the PR number after opening it.
+issues: [1485, 1487]
+
+# Optional Markdown with upgrade instructions, warnings, tables, or examples.
+# Use subtext: |- for multiline text without a trailing newline.
+# For breaking/deprecation entries, this appears above the release's entry list.
+# For other entries, this appears beneath the entry.
+subtext:
