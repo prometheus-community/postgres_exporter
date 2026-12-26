@@ -51,23 +51,38 @@ var (
 		[]string{}, nil,
 	)
 
+	pgWALCurrentLSN = prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, walSubsystem, "current_lsn_bytes"),
+		"Current WAL position in bytes from 0/0",
+		nil, nil,
+	)
+
+	// Aurora readers reject pg_last_wal_receive_lsn(). Leave their position
+	// NULL so the directory metrics remain available.
 	pgWALQuery = `
 		SELECT
 			COUNT(*) AS segments,
-			SUM(size) AS size
+			SUM(size) AS size,
+			pg_wal_lsn_diff(
+				CASE
+					WHEN NOT pg_is_in_recovery() THEN pg_current_wal_lsn()
+					WHEN NOT $1 THEN COALESCE(pg_last_wal_receive_lsn(), pg_last_wal_replay_lsn())
+				END, '0/0'
+			)::float8 AS current_lsn_bytes
 		FROM pg_ls_waldir()
 		WHERE name ~ '^[0-9A-F]{24}$'`
 )
 
 func (c PGWALCollector) Update(ctx context.Context, instance *instance, ch chan<- prometheus.Metric) error {
-	db := instance.getDB()
-	row := db.QueryRowContext(ctx,
-		pgWALQuery,
-	)
+	if instance.version.Major < 10 {
+		return ErrNoData
+	}
+	row := instance.getDB().QueryRowContext(ctx, pgWALQuery, instance.isAurora)
 
 	var segments uint64
 	var size sql.NullInt64
-	err := row.Scan(&segments, &size)
+	var currentLSN sql.NullFloat64
+	err := row.Scan(&segments, &size, &currentLSN)
 	if err != nil {
 		// Some Amazon Aurora PostgreSQL versions reject pg_ls_waldir() as
 		// feature_not_supported. Report no data there instead of failing
@@ -85,6 +100,12 @@ func (c PGWALCollector) Update(ctx context.Context, instance *instance, ch chan<
 		ch <- prometheus.MustNewConstMetric(
 			pgWALSize,
 			prometheus.GaugeValue, float64(size.Int64),
+		)
+	}
+	if currentLSN.Valid {
+		ch <- prometheus.MustNewConstMetric(
+			pgWALCurrentLSN,
+			prometheus.GaugeValue, currentLSN.Float64,
 		)
 	}
 	return nil
