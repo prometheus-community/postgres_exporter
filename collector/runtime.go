@@ -176,6 +176,7 @@ func (r *Runtime) FilteredCollectors(include, exclude []string) ([]prometheus.Co
 	return collectors, nil
 }
 
+// Close closes the runtime's collectors, including previously returned collectors.
 func (r *Runtime) Close() error {
 	var err error
 	if r.exporter != nil {

@@ -8,6 +8,10 @@ dashboards based on the metrics exported by the Postgres Exporter. The mixin cre
 recording and alerting rules for Prometheus and suitable dashboard descriptions
 for Grafana.
 
+On PostgreSQL 17 and later, the `PostgresTooManyCheckpointsRequested` alert needs
+the `stat_checkpointer` collector, which is disabled by default. Enable it with
+`--collector.stat_checkpointer`.
+
 To use them, you need to have `mixtool` and `jsonnetfmt` installed. If you
 have a working Go development environment, it's easiest to run the following:
 ```bash

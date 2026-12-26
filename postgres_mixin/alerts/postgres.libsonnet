@@ -177,7 +177,7 @@
               summary: 'PostgreSQL replication lagging more than 1 hour.',
             },
             expr: |||
-              (pg_replication_lag{} > 3600) and on (%(agg)s) (pg_replication_is_replica{} == 1)
+              (pg_replication_lag_seconds{} > 3600) and on (%(agg)s) (pg_replication_is_replica{} == 1)
             ||| % $._config { agg: std.join(', ', $._config.groupLabels + $._config.instanceLabels) },
             'for': '5m',
             labels: {
@@ -250,6 +250,10 @@
             expr: |||
               rate(pg_stat_bgwriter_checkpoints_timed_total{}[5m]) /
               (rate(pg_stat_bgwriter_checkpoints_timed_total{}[5m]) + rate(pg_stat_bgwriter_checkpoints_req_total{}[5m]))
+              < 0.5
+              or
+              rate(pg_stat_checkpointer_num_timed_total{}[5m]) /
+              (rate(pg_stat_checkpointer_num_timed_total{}[5m]) + rate(pg_stat_checkpointer_num_requested_total{}[5m]))
               < 0.5
             |||,
             'for': '5m',
