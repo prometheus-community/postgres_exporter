@@ -201,6 +201,12 @@ This will build the docker image as `prometheuscommunity/postgres_exporter:${bra
 * `[no-]collector.stat_statements.include_query`
   Enable selecting statement query together with queryId. (default: disabled)
 
+* `[no-]collector.stat_statements.include_block_metrics`
+  Export ten shared, local and temporary block counters per statement (default: disabled).
+
+* `[no-]collector.stat_statements.include_wal_metrics`
+  Export WAL record, full-page image and byte counters per statement on PostgreSQL 13+ (default: disabled).
+
 * `--collector.stat_statements.query_length`
   Maximum length of the statement text. Default is 120.
 
@@ -572,3 +578,20 @@ docker run -p 5432:5432 -e POSTGRES_DB=circle_test -e POSTGRES_USER=postgres -e 
 # Run the integration tests
 DATA_SOURCE_NAME='postgresql://postgres:test@localhost:5432/circle_test?sslmode=disable' GOOPTS='-v -tags integration' make test
 ```
+
+### Testing statement block and WAL counters
+
+Use an isolated, writable PostgreSQL instance with `pg_stat_statements` in
+`shared_preload_libraries`, the matching extension installed in the test
+database and statement tracking enabled. The test role needs permission to
+create temporary and ordinary tables. The test rolls back its tables and data.
+Statement statistics and generated WAL can remain after rollback.
+
+With `DATA_SOURCE_NAME` set to that database, run:
+
+```sh
+go test -tags integration ./collector -run '^TestPGStatStatementsOptionalCountersIntegration$' -count=1 -v
+```
+
+Check for a pass rather than a skip. The shared CI PostgreSQL 13–18 jobs
+skip this test because they do not preload or install the extension.
