@@ -1,0 +1,4 @@
+change_type: bug_fix
+component: collector
+note: "database: skip a database that is dropped during the scrape instead of failing the collector"
+issues: [1534]

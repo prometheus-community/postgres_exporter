@@ -16,6 +16,7 @@ package collector
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"log/slog"
 	"slices"
 
@@ -63,7 +64,7 @@ var (
 	)
 
 	pgDatabaseQuery     = "SELECT pg_database.datname, pg_database.datconnlimit FROM pg_database;"
-	pgDatabaseSizeQuery = "SELECT pg_database_size($1)"
+	pgDatabaseSizeQuery = "SELECT pg_database_size(oid) FROM pg_database WHERE datname = $1"
 )
 
 // Update implements Collector and exposes database size and connection limits.
@@ -121,6 +122,10 @@ func (c PGDatabaseCollector) Update(ctx context.Context, instance *instance, ch 
 	for _, datname := range databases {
 		var size sql.NullFloat64
 		err = db.QueryRowContext(ctx, pgDatabaseSizeQuery, datname).Scan(&size)
+		if errors.Is(err, sql.ErrNoRows) {
+			// The database was dropped after it was listed.
+			continue
+		}
 		if err != nil {
 			return err
 		}
