@@ -1,0 +1,71 @@
+rule_files:
+  - alerts.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'pg_stat_activity_count{region="east",job="postgres",cluster="one",instance="db",server="a",datname="app"}'
+        values: '60 61+0x10 80 80'
+      - series: 'pg_stat_activity_count{region="east",job="postgres",cluster="one",instance="db",server="a",datname="admin"}'
+        values: '20+0x13'
+      - series: 'pg_settings_max_connections{region="east",job="postgres",cluster="one",instance="db",server="a"}'
+        values: '105+0x13'
+      - series: 'pg_settings_superuser_reserved_connections{region="east",job="postgres",cluster="one",instance="db",server="a"}'
+        values: '5+0x13'
+      # A second server without settings must not contribute to server a.
+      - series: 'pg_stat_activity_count{region="east",job="postgres",cluster="one",instance="db",server="b",datname="app"}'
+        values: '200+0x13'
+      # Same grouping labels, different exporter selector.
+      - series: 'pg_stat_activity_count{job="postgres",cluster="one",instance="db",server="a",region="west"}'
+        values: '500+0x13'
+      # A different cluster must not contribute to cluster one.
+      - series: 'pg_stat_activity_count{job="postgres",cluster="two",instance="db",server="a",region="east"}'
+        values: '50+0x13'
+      # Another deployment's recordings must not trigger either alert.
+      - series: 'west_job_cluster_instance_server:pg_stat_activity_count:sum{job="postgres",cluster="one",instance="other",server="a"}'
+        values: '150+0x13'
+      - series: 'west_job_cluster_instance_server:pg_connections_limit:sum{job="postgres",cluster="one",instance="other",server="a"}'
+        values: '100+0x13'
+
+    promql_expr_test:
+      - expr: east_job_cluster_instance_server:pg_stat_activity_count:sum
+        eval_time: 1m
+        exp_samples:
+          - labels: 'east_job_cluster_instance_server:pg_stat_activity_count:sum{job="postgres",cluster="one",instance="db",server="a"}'
+            value: 81
+          - labels: 'east_job_cluster_instance_server:pg_stat_activity_count:sum{job="postgres",cluster="one",instance="db",server="b"}'
+            value: 200
+          - labels: 'east_job_cluster_instance_server:pg_stat_activity_count:sum{job="postgres",cluster="two",instance="db",server="a"}'
+            value: 50
+      - expr: east_job_cluster_instance_server:pg_connections_limit:sum
+        eval_time: 1m
+        exp_samples:
+          - labels: 'east_job_cluster_instance_server:pg_connections_limit:sum{job="postgres",cluster="one",instance="db",server="a"}'
+            value: 100
+
+    alert_rule_test:
+      # Exactly 80% at 0m must not start the ten-minute timer.
+      - alertname: PostgreSQLHighConnections
+        eval_time: 10m
+        exp_alerts: []
+      - alertname: PostgreSQLHighConnections
+        eval_time: 11m
+        exp_alerts:
+          - exp_labels: {job: postgres, cluster: one, instance: db, server: a, severity: warning}
+            exp_annotations:
+              summary: Postgres connections count is over 80% of maximum amount.
+              description: >-
+                db is exceeding 80% of the currently configured maximum Postgres connection limit (current value: 81s). Please check utilization graphs and confirm if this is normal service growth, abuse or an otherwise temporary condition or if new resources need to be provisioned (or the limits increased, which is mostly likely).
+      - alertname: PostgreSQLMaxConnectionsReached
+        eval_time: 12m
+        exp_alerts: []
+      - alertname: PostgreSQLMaxConnectionsReached
+        eval_time: 13m
+        exp_alerts:
+          - exp_labels: {job: postgres, cluster: one, instance: db, server: a, severity: warning}
+            exp_annotations:
+              summary: Postgres connections count is over the maximum amount.
+              description: >-
+                db is exceeding the currently configured maximum Postgres connection limit (current value: 100s). Services may be degraded - please take immediate action (you probably need to increase max_connections in the Docker image and re-deploy).
