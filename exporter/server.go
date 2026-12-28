@@ -117,6 +117,9 @@ func (s *Server) Close() error {
 // Ping checks connection availability and possibly invalidates the connection if it fails.
 func (s *Server) Ping(ctx context.Context) error {
 	if err := s.db.PingContext(ctx); err != nil {
+		if ctx.Err() != nil {
+			return err
+		}
 		if cerr := s.Close(); cerr != nil {
 			s.logger.Error("Error while closing non-pinging DB connection", "server", s, "err", cerr)
 		}
@@ -149,7 +152,10 @@ func (s *Server) Scrape(ctx context.Context, ch chan<- prometheus.Metric) error 
 	return err
 }
 
-var errServersClosed = errors.New("server collection is closed")
+var (
+	errServersClosed = errors.New("server collection is closed")
+	errServerBusy    = errors.New("connection is in use by another scrape")
+)
 
 // Servers contains a collection of servers to Postgres.
 type Servers struct {
@@ -197,6 +203,12 @@ func (s *Servers) GetServer(ctx context.Context, dsn string) (*Server, error) {
 			s.servers[dsn] = server
 		}
 		if err = server.Ping(ctx); err != nil {
+			if ctx.Err() != nil {
+				if server.db.Stats().InUse > 0 {
+					return nil, errServerBusy
+				}
+				return nil, err
+			}
 			server.Close()
 			delete(s.servers, dsn)
 			select {

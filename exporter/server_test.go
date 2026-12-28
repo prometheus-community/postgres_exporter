@@ -16,10 +16,16 @@ package exporter
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"testing"
 	"time"
+
+	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/testutil"
+	"github.com/prometheus/common/promslog"
 )
 
 func TestGetServerRetryHonorsContextCancellation(t *testing.T) {
@@ -64,5 +70,41 @@ func TestExporterCloseServersPreventsNewConnections(t *testing.T) {
 	}
 	if netErr, ok := err.(net.Error); !ok || !netErr.Timeout() {
 		t.Fatalf("Accept() error = %v, want timeout", err)
+	}
+}
+
+func TestCollectKeepsConnectionUsedByAnotherScrape(t *testing.T) {
+	const dsn = "postgres://localhost/postgres"
+	for _, autoDiscover := range []bool{false, true} {
+		t.Run(fmt.Sprintf("autoDiscoverDatabases=%t", autoDiscover), func(t *testing.T) {
+			db, _, err := sqlmock.New()
+			if err != nil {
+				t.Fatalf("creating mock database: %v", err)
+			}
+			defer db.Close()
+			db.SetMaxOpenConns(1)
+			conn, err := db.Conn(context.Background())
+			if err != nil {
+				t.Fatalf("Conn() error = %v", err)
+			}
+			defer conn.Close()
+
+			e := NewExporter([]string{dsn}, promslog.NewNopLogger(), AutoDiscoverDatabases(autoDiscover))
+			e.servers.servers[dsn] = &Server{db: db, logger: promslog.NewNopLogger()}
+			e.CollectWithTimeout(make(chan prometheus.Metric, 10), 10*time.Millisecond)
+
+			if got := testutil.ToFloat64(e.psqlUp); got != 1 {
+				t.Errorf("pg_up = %v, want 1", got)
+			}
+			if got := testutil.ToFloat64(e.error); got != 1 {
+				t.Errorf("pg_exporter_last_scrape_error = %v, want 1", got)
+			}
+			if err := conn.Close(); err != nil {
+				t.Fatalf("releasing connection: %v", err)
+			}
+			if err := db.Ping(); err != nil {
+				t.Errorf("connection was closed by the timed out scrape: %v", err)
+			}
+		})
 	}
 }

@@ -15,6 +15,7 @@ package exporter
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"regexp"
@@ -53,6 +54,9 @@ func (e *Exporter) discoverDatabaseDSNs(ctx context.Context) []string {
 		server, err := e.servers.GetServer(ctx, dsn)
 		if err != nil {
 			e.logger.Error("Error opening connection to database", "dsn", loggableDSN(dsn), "err", config.RedactError(err, dsn))
+			if errors.Is(err, errServerBusy) {
+				dsns[dsn] = struct{}{}
+			}
 			continue
 		}
 		dsns[dsn] = struct{}{}
@@ -99,6 +103,9 @@ func (e *Exporter) discoverDatabaseDSNs(ctx context.Context) []string {
 func (e *Exporter) scrapeDSN(ctx context.Context, ch chan<- prometheus.Metric, dsn string) error {
 	server, err := e.servers.GetServer(ctx, dsn)
 
+	if errors.Is(err, errServerBusy) {
+		return err
+	}
 	if err != nil {
 		return &ErrorConnectToServer{fmt.Sprintf("Error opening connection to database (%s): %s", loggableDSN(dsn), config.RedactError(err, dsn))}
 	}
