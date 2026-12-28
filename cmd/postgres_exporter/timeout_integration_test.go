@@ -30,7 +30,7 @@ import (
 	"github.com/prometheus/common/promslog"
 )
 
-func TestScrapeTimeoutHeaderIntegration(t *testing.T) {
+func TestHandleProbeScrapeTimeoutIntegration(t *testing.T) {
 	dsn := os.Getenv("DATA_SOURCE_NAME")
 	if dsn == "" {
 		t.Skip("DATA_SOURCE_NAME is not set")
@@ -66,10 +66,8 @@ func TestScrapeTimeoutHeaderIntegration(t *testing.T) {
 		target     string
 		wantCutOff bool
 	}{
-		{name: "metrics unfiltered", handler: newTestMetricsHandlerWithTimeouts(t, cfg, enabled), target: "/metrics", wantCutOff: true},
-		{name: "metrics exclude", handler: newTestMetricsHandlerWithTimeouts(t, cfg, enabled), target: "/metrics?exclude[]=stat_statements", wantCutOff: true},
-		{name: "probe", handler: handleProbe(promslog.NewNopLogger(), authHandler, cfg, enabled), target: probeTarget, wantCutOff: true},
-		{name: "metrics disabled", handler: newTestMetricsHandler(t, cfg), target: "/metrics"},
+		{name: "enabled", handler: handleProbe(promslog.NewNopLogger(), authHandler, cfg, enabled), target: probeTarget, wantCutOff: true},
+		{name: "disabled", handler: handleProbe(promslog.NewNopLogger(), authHandler, cfg, scrapeTimeouts{}), target: probeTarget},
 	}
 
 	for _, test := range tests {

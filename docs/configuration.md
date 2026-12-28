@@ -141,7 +141,7 @@ scrape_configs:
 - The two parameters cannot be combined, and excluding every enabled collector is an error.
 - On `/metrics`, the filter does not affect the exporter's own metrics (`go_*`, `process_*`, `postgres_exporter_*`).
 
-`--collection-timeout` applies to every scrape unless `--collection-timeout.use-scrape-timeout` is set — see [Connecting](connecting.md#connection-timeout).
+`--collection-timeout` applies to every scrape. With `--collection-timeout.use-scrape-timeout`, it can be shorter for each scrape — see [Connecting](connecting.md#connection-timeout).
 
 ## Common flags
 

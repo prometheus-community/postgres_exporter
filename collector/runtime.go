@@ -35,15 +35,6 @@ type Runtime struct {
 	logger            *slog.Logger
 }
 
-type timeoutExporter struct {
-	*exporter.Exporter
-	timeout time.Duration
-}
-
-func (e timeoutExporter) Collect(ch chan<- prometheus.Metric) {
-	e.CollectWithTimeout(ch, e.timeout)
-}
-
 // scrapeExcludeUnknownDesc reports how many names in the exclude filter of a
 // scrape matched no collector. It is only exposed on scrapes that use the
 // filter.
@@ -198,11 +189,8 @@ func (r *Runtime) LimitCollectionTimeout(collectors []prometheus.Collector, time
 	}
 	collectors = slices.Clone(collectors)
 	for i, c := range collectors {
-		switch c := c.(type) {
-		case *exporter.Exporter:
-			collectors[i] = timeoutExporter{Exporter: c, timeout: timeout}
-		case *PostgresCollector:
-			limited := *c
+		if native, ok := c.(*PostgresCollector); ok {
+			limited := *native
 			limited.CollectionTimeout = timeout
 			collectors[i] = &limited
 		}

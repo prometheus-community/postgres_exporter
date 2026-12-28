@@ -512,14 +512,6 @@ func TestRuntimeLimitCollectionTimeout(t *testing.T) {
 				switch c := c.(type) {
 				case *PostgresCollector:
 					native = c
-				case timeoutExporter:
-					hasLegacy = true
-					if !test.wantLimited {
-						t.Fatal("legacy exporter wrapped with a timeout, want the runtime exporter")
-					}
-					if c.Exporter != runtime.exporter || c.timeout != test.timeout {
-						t.Fatalf("legacy exporter = %p with timeout %v, want %p with %v", c.Exporter, c.timeout, runtime.exporter, test.timeout)
-					}
 				case unknownExcludedCollectors:
 					hasUnknown = true
 				default:
@@ -527,9 +519,6 @@ func TestRuntimeLimitCollectionTimeout(t *testing.T) {
 						t.Fatalf("unexpected collector %T", c)
 					}
 					hasLegacy = true
-					if test.wantLimited {
-						t.Fatal("legacy exporter not wrapped with a timeout")
-					}
 				}
 			}
 

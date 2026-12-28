@@ -242,31 +242,3 @@ func TestQueryNamespaceMappingDiscardsMetricsOnRowError(t *testing.T) {
 		t.Errorf("unmet database expectations: %v", err)
 	}
 }
-
-func TestQueryNamespaceMappingsDoesNotCacheErrors(t *testing.T) {
-	db, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatalf("creating mock database: %v", err)
-	}
-	t.Cleanup(func() {
-		_ = db.Close()
-	})
-
-	mock.ExpectQuery("SELECT cached").WillReturnError(context.DeadlineExceeded)
-	mock.ExpectQuery("SELECT cached").WillReturnRows(sqlmock.NewRows([]string{"metric"}).AddRow(1))
-	server := &Server{
-		db:             db,
-		logger:         promslog.NewNopLogger(),
-		queryOverrides: map[string]string{"cached": "SELECT cached"},
-		metricMap:      map[string]MetricMapNamespace{"cached": {cacheSeconds: 300}},
-		metricCache:    make(map[string]cachedMetrics),
-	}
-
-	ch := make(chan prometheus.Metric, 1)
-	if errs := queryNamespaceMappings(context.Background(), ch, server); len(errs) != 1 || len(ch) != 0 {
-		t.Fatalf("first scrape returned errors %v and %d metrics, want one error and no metrics", errs, len(ch))
-	}
-	if errs := queryNamespaceMappings(context.Background(), ch, server); len(errs) != 0 || len(ch) != 1 {
-		t.Fatalf("second scrape returned errors %v and %d metrics, want no errors and one metric", errs, len(ch))
-	}
-}

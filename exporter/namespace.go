@@ -254,7 +254,7 @@ func queryNamespaceMappings(ctx context.Context, ch chan<- prometheus.Metric, se
 			ch <- metric
 		}
 
-		if scrapeMetric && err == nil {
+		if scrapeMetric {
 			// Only cache if metric is meaningfully cacheable
 			if mapping.cacheSeconds > 0 {
 				server.cacheMtx.Lock()
