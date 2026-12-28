@@ -14,7 +14,13 @@
 package collector
 
 import (
+	"context"
+	"encoding/binary"
+	"errors"
+	"io"
+	"net"
 	"testing"
+	"time"
 
 	"github.com/blang/semver/v4"
 )
@@ -56,5 +62,74 @@ func TestInstanceWithDatabase(t *testing.T) {
 				t.Fatalf("withDatabase() version = %v, want %v", got.version, primary.version)
 			}
 		})
+	}
+}
+
+func TestInstanceSetupCanceledWhileWaitingForVersion(t *testing.T) {
+	listener, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	deadline := time.Now().Add(5 * time.Second)
+	if err := listener.SetDeadline(deadline); err != nil {
+		t.Fatal(err)
+	}
+
+	// Keep connect_timeout longer than the test. It only covers startup.
+	inst := &instance{dsn: "postgresql://test@" + listener.Addr().String() + "/test?sslmode=disable&connect_timeout=30"}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		defer inst.Close()
+		done <- inst.setup(ctx)
+	}()
+
+	conn, err := listener.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if err := conn.SetDeadline(deadline); err != nil {
+		t.Fatal(err)
+	}
+
+	// Consume the startup message.
+	var size uint32
+	if err := binary.Read(conn, binary.BigEndian, &size); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.CopyN(io.Discard, conn, int64(size)-4); err != nil {
+		t.Fatal(err)
+	}
+
+	// AuthenticationOk, BackendKeyData, ReadyForQuery.
+	if _, err := conn.Write([]byte{
+		'R', 0, 0, 0, 8, 0, 0, 0, 0,
+		'K', 0, 0, 0, 12, 0, 0, 0, 1, 0, 0, 0, 2,
+		'Z', 0, 0, 0, 5, 'I',
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Wait for the version query, then withhold the response.
+	const query = "SELECT version();\x00"
+	var msg [5 + len(query)]byte
+	if _, err := io.ReadFull(conn, msg[:]); err != nil {
+		t.Fatal(err)
+	}
+	if msg[0] != 'Q' || string(msg[5:]) != query {
+		t.Fatalf("expected version query, got %q", msg)
+	}
+	cancel()
+
+	select {
+	case err := <-done:
+		if !errors.Is(err, net.ErrClosed) && !errors.Is(err, context.Canceled) {
+			t.Fatalf("setup() error = %v, want a closed connection or canceled context", err)
+		}
+	case <-time.After(time.Until(deadline)):
+		t.Fatal("setup still waiting for the version response after cancellation")
 	}
 }

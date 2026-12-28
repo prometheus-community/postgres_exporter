@@ -1,0 +1,4 @@
+change_type: bug_fix
+component: collector
+note: "Close stalled PostgreSQL connections after the collection timeout in native collectors."
+issues: [1450]
