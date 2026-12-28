@@ -1,0 +1,5 @@
+change_type: bug_fix
+component: collector
+note: "Do not cache the result of a failed custom query with `cache_seconds`; previously its metrics were missing until the cache expired"
+issues: [1490]
+subtext:
