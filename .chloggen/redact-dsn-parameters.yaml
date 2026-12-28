@@ -1,0 +1,4 @@
+change_type: bug_fix
+component: config
+note: "Restrict logged DSN parameters to an allowlist and redact other parameter values from DSNs and errors."
+issues: [1466]

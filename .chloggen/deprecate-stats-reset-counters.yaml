@@ -1,0 +1,13 @@
+change_type: deprecation
+component: collector
+note: "Deprecate the statistics reset counters in favor of timestamp gauges."
+issues: [1482]
+subtext: |-
+  Migrate dashboards and alerts to the replacement gauges. The deprecated counters
+  remain available and are scheduled for removal after v0.23.0.
+
+  | Deprecated counter | Replacement gauge |
+  | --- | --- |
+  | `pg_stat_bgwriter_stats_reset_total` | `pg_stat_bgwriter_stats_reset_timestamp_seconds` |
+  | `pg_stat_checkpointer_stats_reset_total` | `pg_stat_checkpointer_stats_reset_timestamp_seconds` |
+  | `pg_stat_database_stats_reset` | `pg_stat_database_stats_reset_timestamp_seconds` |

@@ -1,0 +1,4 @@
+change_type: bug_fix
+component: collector
+note: "stat_wal_receiver: export metrics with an empty `slot_name` label when replicating without a slot instead of dropping the row."
+issues: [1443]

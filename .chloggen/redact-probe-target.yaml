@@ -1,0 +1,4 @@
+change_type: bug_fix
+component: web
+note: "Redact passwords from `/probe` target log fields."
+issues: [1484]

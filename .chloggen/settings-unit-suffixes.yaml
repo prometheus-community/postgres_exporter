@@ -1,0 +1,4 @@
+change_type: bug_fix
+component: collector
+note: "settings: correctly strip unit suffixes and surrounding whitespace without truncating numeric setting values."
+issues: [1496]

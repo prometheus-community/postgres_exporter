@@ -1,0 +1,4 @@
+change_type: new_component
+component: collector
+note: "Add the opt-in `stat_io` collector for I/O statistics on PostgreSQL 16 and later."
+issues: [1445]

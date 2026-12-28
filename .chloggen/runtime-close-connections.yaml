@@ -1,0 +1,4 @@
+change_type: bug_fix
+component: collector
+note: "Prevent new PostgreSQL connections from scrapes started after the runtime or exporter has been closed."
+issues: [1479]

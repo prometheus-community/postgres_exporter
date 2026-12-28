@@ -1,0 +1,4 @@
+change_type: new_component
+component: collector
+note: "Add the opt-in `aurora_stat_system_waits` collector for Amazon Aurora PostgreSQL wait events."
+issues: [1432]

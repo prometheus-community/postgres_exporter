@@ -1,0 +1,4 @@
+change_type: enhancement
+component: collector
+note: "Skip native database discovery and connections to discovered databases when no database-scoped collector is selected."
+issues: [1481]

@@ -1,0 +1,4 @@
+change_type: new_component
+component: collector
+note: "Add the default-enabled `stat_wal` collector for WAL generation statistics on PostgreSQL 14 and later."
+issues: [1445]

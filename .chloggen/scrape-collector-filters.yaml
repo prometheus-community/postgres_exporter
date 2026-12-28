@@ -1,0 +1,4 @@
+change_type: enhancement
+component: web
+note: "Support `collect[]` and `exclude[]` on `/metrics` and `/probe` to select enabled collectors per scrape."
+issues: [1481]
