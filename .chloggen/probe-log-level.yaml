@@ -1,0 +1,4 @@
+change_type: bug_fix
+component: collector
+note: "Log default probe authentication, database connection setup, and initial PostgreSQL version detection at debug level to reduce per-scrape noise on `/probe`."
+issues: [981]

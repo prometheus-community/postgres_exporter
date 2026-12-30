@@ -104,7 +104,7 @@ func NewServer(dsn string, opts ...ServerOpt) (*Server, error) {
 		opt(s)
 	}
 
-	s.logger.Info("Established new database connection", "fingerprint", fingerprint)
+	s.logger.Debug("Established new database connection", "fingerprint", fingerprint)
 
 	return s, nil
 }

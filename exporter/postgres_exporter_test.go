@@ -16,12 +16,17 @@
 package exporter
 
 import (
+	"bytes"
+	"context"
+	"log/slog"
 	"math"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/blang/semver/v4"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/common/promslog"
@@ -30,6 +35,36 @@ import (
 
 // Hook up gocheck into the "go test" runner.
 func Test(t *testing.T) { TestingT(t) }
+
+func TestMapVersionLogging(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&logs, nil))
+	e := NewExporter(nil, logger)
+	server := &Server{db: db, logger: logger}
+	for i, version := range []string{"15.1", "15.1", "16.2"} {
+		mock.ExpectQuery("SELECT version").WillReturnRows(
+			sqlmock.NewRows([]string{"version"}).AddRow("PostgreSQL " + version),
+		)
+		logs.Reset()
+		if err := e.checkMapVersions(context.Background(), nil, server); err != nil {
+			t.Fatal(err)
+		}
+		if i < 2 {
+			if logs.Len() != 0 {
+				t.Errorf("unexpected log for version %s: %s", version, logs.String())
+			}
+		} else if !strings.Contains(logs.String(), "Semantic version changed") ||
+			!strings.Contains(logs.String(), "from=15.1.0 to=16.2.0") {
+			t.Errorf("missing version transition: %s", logs.String())
+		}
+	}
+}
 
 type FunctionalSuite struct {
 }
