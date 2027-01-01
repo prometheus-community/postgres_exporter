@@ -563,9 +563,11 @@ func TestPGStatStatementsCollectorWithExcludedDatabases(t *testing.T) {
 	rows := sqlmock.NewRows(columns).
 		AddRow("postgres", "postgres", 1500, 5, 0.4, 100, 0.1, 0.2)
 
-	// Expected query should include database exclusion filters
-	expectedFilter := " AND pg_database.datname NOT IN ('rdsadmin', 'cloudsqladmin')"
-	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery, "", expectedFilter, "", defaultStatementLimit))).WillReturnRows(rows)
+	// Expected query should include database exclusion filters as bound parameters
+	expectedFilter := " AND pg_database.datname NOT IN ($1, $2)"
+	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery, "", expectedFilter, "", defaultStatementLimit))).
+		WithArgs("rdsadmin", "cloudsqladmin").
+		WillReturnRows(rows)
 
 	ch := make(chan prometheus.Metric)
 	go func() {
@@ -605,15 +607,18 @@ func TestPGStatStatementsCollectorWithExcludedDatabasesSQLEscaping(t *testing.T)
 
 	inst := &instance{db: db, version: semver.MustParse("13.0.0")}
 
-	// exclude a database name with a single quote (SQL injection test)
+	// exclude a database name with a single quote: it must arrive as a bound
+	// parameter, never as part of the SQL text (SQL injection regression test)
 	excludedDatabases := []string{"test'db"}
 
 	columns := []string{"user", "datname", "queryid", "calls_total", "seconds_total", "rows_total", "block_read_seconds_total", "block_write_seconds_total"}
 	rows := sqlmock.NewRows(columns).
 		AddRow("postgres", "postgres", 1500, 5, 0.4, 100, 0.1, 0.2)
 
-	expectedFilter := " AND pg_database.datname NOT IN ('test''db')"
-	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery_PG13, "", false, expectedFilter, "", defaultStatementLimit))).WillReturnRows(rows)
+	expectedFilter := " AND pg_database.datname NOT IN ($1)"
+	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery_PG13, "", false, expectedFilter, "", defaultStatementLimit))).
+		WithArgs("test'db").
+		WillReturnRows(rows)
 
 	ch := make(chan prometheus.Metric)
 	go func() {
@@ -659,8 +664,10 @@ func TestPGStatStatementsCollectorWithExcludedUsers(t *testing.T) {
 	rows := sqlmock.NewRows(columns).
 		AddRow("postgres", "postgres", 1500, 5, 0.4, 100, 0.1, 0.2)
 
-	expectedFilter := " AND pg_get_userbyid(userid) NOT IN ('monitoring', 'readonly')"
-	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery, "", "", expectedFilter, defaultStatementLimit))).WillReturnRows(rows)
+	expectedFilter := " AND pg_get_userbyid(userid) NOT IN ($1, $2)"
+	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery, "", "", expectedFilter, defaultStatementLimit))).
+		WithArgs("monitoring", "readonly").
+		WillReturnRows(rows)
 
 	ch := make(chan prometheus.Metric)
 	go func() {
@@ -700,15 +707,18 @@ func TestPGStatStatementsCollectorWithExcludedUsersSQLEscaping(t *testing.T) {
 
 	inst := &instance{db: db, version: semver.MustParse("13.0.0")}
 
-	// exclude a user name with a single quote (SQL injection test)
+	// exclude a user name with a single quote: it must arrive as a bound
+	// parameter, never as part of the SQL text (SQL injection regression test)
 	excludedUsers := []string{"test'user"}
 
 	columns := []string{"user", "datname", "queryid", "calls_total", "seconds_total", "rows_total", "block_read_seconds_total", "block_write_seconds_total"}
 	rows := sqlmock.NewRows(columns).
 		AddRow("postgres", "postgres", 1500, 5, 0.4, 100, 0.1, 0.2)
 
-	expectedFilter := " AND pg_get_userbyid(userid) NOT IN ('test''user')"
-	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery_PG13, "", false, "", expectedFilter, defaultStatementLimit))).WillReturnRows(rows)
+	expectedFilter := " AND pg_get_userbyid(userid) NOT IN ($1)"
+	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery_PG13, "", false, "", expectedFilter, defaultStatementLimit))).
+		WithArgs("test'user").
+		WillReturnRows(rows)
 
 	ch := make(chan prometheus.Metric)
 	go func() {
@@ -756,9 +766,11 @@ func TestPGStatStatementsCollectorWithExcludedDatabasesAndUsers(t *testing.T) {
 	rows := sqlmock.NewRows(columns).
 		AddRow("postgres", "postgres", 1500, 5, 0.4, 100, 0.1, 0.2)
 
-	expectedDbFilter := " AND pg_database.datname NOT IN ('rdsadmin', 'cloudsqladmin')"
-	expectedUserFilter := " AND pg_get_userbyid(userid) NOT IN ('monitoring', 'readonly')"
-	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery_PG17, "", false, expectedDbFilter, expectedUserFilter, defaultStatementLimit))).WillReturnRows(rows)
+	expectedDbFilter := " AND pg_database.datname NOT IN ($1, $2)"
+	expectedUserFilter := " AND pg_get_userbyid(userid) NOT IN ($3, $4)"
+	mock.ExpectQuery(sanitizeQuery(fmt.Sprintf(pgStatStatementsQuery_PG17, "", false, expectedDbFilter, expectedUserFilter, defaultStatementLimit))).
+		WithArgs("rdsadmin", "cloudsqladmin", "monitoring", "readonly").
+		WillReturnRows(rows)
 
 	ch := make(chan prometheus.Metric)
 	go func() {

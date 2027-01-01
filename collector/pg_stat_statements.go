@@ -195,8 +195,9 @@ func (c PGStatStatementsCollector) Update(ctx context.Context, instance *instanc
 	if c.includeQueryStatement {
 		querySelect = fmt.Sprintf(pgStatStatementQuerySelect, c.statementLength)
 	}
-	databaseFilter := c.buildExclusionClause(c.excludedDatabases, pgStatStatementExcludeDatabases)
-	userFilter := c.buildExclusionClause(c.excludedUsers, pgStatStatementExcludeUsers)
+	args := make([]any, 0, len(c.excludedDatabases)+len(c.excludedUsers))
+	databaseFilter := c.buildExclusionClause(c.excludedDatabases, pgStatStatementExcludeDatabases, &args)
+	userFilter := c.buildExclusionClause(c.excludedUsers, pgStatStatementExcludeUsers, &args)
 	statementLimit := defaultStatementLimit
 	if c.statementLimit > 0 {
 		statementLimit = fmt.Sprintf("%d", c.statementLimit)
@@ -213,7 +214,7 @@ func (c PGStatStatementsCollector) Update(ctx context.Context, instance *instanc
 	}
 
 	db := instance.getDB()
-	rows, err := db.QueryContext(ctx, query)
+	rows, err := db.QueryContext(ctx, query, args...)
 
 	presentQueryIds := make(map[string]struct{})
 
@@ -330,15 +331,19 @@ func (c PGStatStatementsCollector) Update(ctx context.Context, instance *instanc
 	return rows.Err()
 }
 
-func (c PGStatStatementsCollector) buildExclusionClause(identifiers []string, clauseTemplate string) string {
+func (c PGStatStatementsCollector) buildExclusionClause(identifiers []string, clauseTemplate string, args *[]any) string {
 	if len(identifiers) == 0 {
 		return ""
 	}
 
-	escaped := make([]string, 0, len(identifiers))
+	// Parameterize the IN-list ($1, $2, ...) instead of quoting the
+	// identifiers into the SQL text, so operator input is never part of the
+	// statement.
+	placeholders := make([]string, 0, len(identifiers))
 	for _, identifier := range identifiers {
-		escaped = append(escaped, fmt.Sprintf("'%s'", strings.ReplaceAll(identifier, "'", "''")))
+		placeholders = append(placeholders, fmt.Sprintf("$%d", len(*args)+1))
+		*args = append(*args, identifier)
 	}
 
-	return fmt.Sprintf(clauseTemplate, strings.Join(escaped, ", "))
+	return fmt.Sprintf(clauseTemplate, strings.Join(placeholders, ", "))
 }
