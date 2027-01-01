@@ -1,0 +1,33 @@
+---
+name: Mixin
+on:
+  pull_request:
+    paths:
+      - "postgres_mixin/**"
+      - ".github/workflows/mixin.yml"
+  push:
+    branches: [main, master, 'release-*']
+    paths:
+      - "postgres_mixin/**"
+      - ".github/workflows/mixin.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Mixin alert tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          # Match the Go toolchain in ci.yml and changelog.yml.
+          go-version: '1.27'
+      - name: Install jsonnet and promtool
+        run: |
+          go install github.com/google/go-jsonnet/cmd/jsonnet@v0.22.0
+          go install github.com/prometheus/prometheus/cmd/promtool@v0.317.0
+      - run: make -C postgres_mixin test
