@@ -14,7 +14,9 @@ package collector
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -26,6 +28,65 @@ import (
 
 var queryWithFlushedLSN = fmt.Sprintf(pgStatWalReceiverQueryTemplate, "(flushed_lsn - '0/0') % (2^52)::bigint as flushed_lsn,\n")
 var queryWithNoFlushedLSN = fmt.Sprintf(pgStatWalReceiverQueryTemplate, "")
+
+func TestPGStatWalReceiverCollectorFlushedLSNProbeErrors(t *testing.T) {
+	wantErr := errors.New("flushed_lsn probe failed")
+	for _, tc := range []struct {
+		name string
+		rows *sqlmock.Rows
+	}{
+		{"query", nil},
+		{"iteration", sqlmock.NewRows([]string{"column_name"}).AddRow("flushed_lsn").RowError(0, wantErr)},
+		{"close after match", sqlmock.NewRows([]string{"column_name"}).AddRow("flushed_lsn").CloseError(wantErr)},
+		{"close at EOF", sqlmock.NewRows([]string{"column_name"}).CloseError(wantErr)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db, mock, err := sqlmock.New()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+
+			probe := mock.ExpectQuery(sanitizeQuery(pgStatWalColumnQuery))
+			if tc.rows == nil {
+				probe.WillReturnError(wantErr)
+			} else {
+				probe.WillReturnRows(tc.rows).RowsWillBeClosed()
+			}
+
+			ch := make(chan prometheus.Metric, 16)
+			c := PGStatWalReceiverCollector{log: promslog.NewNopLogger()}
+			err = c.Update(context.Background(), &instance{db: db}, ch)
+			if !errors.Is(err, wantErr) {
+				t.Errorf("Update returned %v, want %v", err, wantErr)
+			}
+			if len(ch) != 0 {
+				t.Errorf("got %d metrics after probe failure", len(ch))
+			}
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+func checkWalReceiverMetrics(t *testing.T, ch <-chan prometheus.Metric, expected []MetricResult, wantFlushedLSN bool) {
+	t.Helper()
+	convey.Convey("Metrics comparison", t, func() {
+		foundFlushedLSN := false
+		for _, expect := range expected {
+			metric, ok := <-ch
+			convey.So(ok, convey.ShouldBeTrue)
+			if strings.Contains(metric.Desc().String(), `fqName: "pg_stat_wal_receiver_flushed_lsn"`) {
+				foundFlushedLSN = true
+			}
+			convey.So(expect, convey.ShouldResemble, readMetric(metric))
+		}
+		convey.So(foundFlushedLSN, convey.ShouldEqual, wantFlushedLSN)
+		_, more := <-ch
+		convey.So(more, convey.ShouldBeFalse)
+	})
+}
 
 func TestPGStatWalReceiverCollectorWithFlushedLSN(t *testing.T) {
 	db, mock, err := sqlmock.New()
@@ -44,7 +105,7 @@ func TestPGStatWalReceiverCollectorWithFlushedLSN(t *testing.T) {
 			"flushed_lsn",
 		)
 
-	mock.ExpectQuery(sanitizeQuery(pgStatWalColumnQuery)).WillReturnRows(infoSchemaRows)
+	mock.ExpectQuery(sanitizeQuery(pgStatWalColumnQuery)).WillReturnRows(infoSchemaRows).RowsWillBeClosed()
 
 	columns := []string{
 		"upstream_host",
@@ -98,12 +159,7 @@ func TestPGStatWalReceiverCollectorWithFlushedLSN(t *testing.T) {
 		{labels: labelMap{"upstream_host": "foo", "slot_name": "bar", "status": "stopping"}, value: 1687321277, metricType: dto.MetricType_COUNTER},
 		{labels: labelMap{"upstream_host": "foo", "slot_name": "bar", "status": "stopping"}, value: 5, metricType: dto.MetricType_GAUGE},
 	}
-	convey.Convey("Metrics comparison", t, func() {
-		for _, expect := range expected {
-			m := readMetric(<-ch)
-			convey.So(expect, convey.ShouldResemble, m)
-		}
-	})
+	checkWalReceiverMetrics(t, ch, expected, true)
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("there were unfulfilled exceptions: %s", err)
 	}
@@ -124,7 +180,7 @@ func TestPGStatWalReceiverCollectorWithNoFlushedLSN(t *testing.T) {
 
 	infoSchemaRows := sqlmock.NewRows(infoSchemaColumns)
 
-	mock.ExpectQuery(sanitizeQuery(pgStatWalColumnQuery)).WillReturnRows(infoSchemaRows)
+	mock.ExpectQuery(sanitizeQuery(pgStatWalColumnQuery)).WillReturnRows(infoSchemaRows).RowsWillBeClosed()
 
 	columns := []string{
 		"upstream_host",
@@ -174,12 +230,7 @@ func TestPGStatWalReceiverCollectorWithNoFlushedLSN(t *testing.T) {
 		{labels: labelMap{"upstream_host": "foo", "slot_name": "bar", "status": "starting"}, value: 1687321277, metricType: dto.MetricType_COUNTER},
 		{labels: labelMap{"upstream_host": "foo", "slot_name": "bar", "status": "starting"}, value: 5, metricType: dto.MetricType_GAUGE},
 	}
-	convey.Convey("Metrics comparison", t, func() {
-		for _, expect := range expected {
-			m := readMetric(<-ch)
-			convey.So(expect, convey.ShouldResemble, m)
-		}
-	})
+	checkWalReceiverMetrics(t, ch, expected, false)
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("there were unfulfilled exceptions: %s", err)
 	}
