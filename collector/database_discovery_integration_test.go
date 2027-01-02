@@ -35,45 +35,22 @@ import (
 // stat_user_tables, must run against every database on the server, not just
 // the one DataSourceName points at.
 func TestPostgresCollectorRunsDatabaseScopedCollectorsAgainstDiscoveredDatabases(t *testing.T) {
-	primaryDSN := os.Getenv("DATA_SOURCE_NAME")
-	if primaryDSN == "" {
-		t.Skip("DATA_SOURCE_NAME not set")
+	// Use the original, discoverable database as the target. Creating
+	// another visible database races the exporter package's discovery test.
+	primary, target := newCollectorTestDatabase(t)
+	ctx := t.Context()
+	if _, err := target.ExecContext(ctx, "CREATE TEMP TABLE t (id int primary key)"); err != nil {
+		t.Fatal(err)
 	}
-
-	admin, err := sql.Open("postgres", primaryDSN)
-	if err != nil {
-		t.Fatalf("sql.Open() error = %v", err)
-	}
-	defer admin.Close()
-
-	const discoveredDB = "pe_discovery_test"
-	if _, err := admin.Exec("DROP DATABASE IF EXISTS " + discoveredDB); err != nil {
-		t.Fatalf("DROP DATABASE error = %v", err)
-	}
-	if _, err := admin.Exec("CREATE DATABASE " + discoveredDB); err != nil {
-		t.Fatalf("CREATE DATABASE error = %v", err)
-	}
-	defer admin.Exec("DROP DATABASE IF EXISTS " + discoveredDB)
-
-	discoveredConnStr, err := (&instance{dsn: primaryDSN}).withDatabase(discoveredDB)
-	if err != nil {
-		t.Fatalf("withDatabase() error = %v", err)
-	}
-	discovered, err := sql.Open("postgres", discoveredConnStr.dsn)
-	if err != nil {
-		t.Fatalf("sql.Open() error = %v", err)
-	}
-	defer discovered.Close()
-	// pg_stat_user_tables/pg_statio_user_indexes rows exist as soon as the
-	// relation does, initialized to zero, so no DML is needed to populate them.
-	if _, err := discovered.Exec("CREATE TABLE t (id int primary key)"); err != nil {
-		t.Fatalf("CREATE TABLE error = %v", err)
+	var discoveredDB, schema string
+	if err := target.QueryRowContext(ctx, "SELECT current_database(), pg_my_temp_schema()::regnamespace::text").Scan(&discoveredDB, &schema); err != nil {
+		t.Fatal(err)
 	}
 
 	c, err := NewPostgresCollector(
 		promslog.NewNopLogger(),
 		nil,
-		primaryDSN,
+		primary.dsn,
 		[]string{userTableSubsystem},
 		WithDatabaseDiscovery(nil, nil, 0),
 	)
@@ -107,7 +84,7 @@ func TestPostgresCollectorRunsDatabaseScopedCollectorsAgainstDiscoveredDatabases
 			for _, l := range m.GetLabel() {
 				labels[l.GetName()] = l.GetValue()
 			}
-			if labels["datname"] == discoveredDB && labels["relname"] == "t" {
+			if labels["datname"] == discoveredDB && labels["schemaname"] == schema && labels["relname"] == "t" {
 				sawDiscoveredDatabase = true
 			}
 		}
