@@ -55,7 +55,7 @@ docker run \
   -e DATA_SOURCE_USER=postgres \
   -e DATA_SOURCE_PASS=password \
   quay.io/prometheuscommunity/postgres-exporter \
-  --datasource.uri="my-postgres-host:5432/postgres?sslmode=disable"
+  --datasource.uri="my-postgres-host:5432/postgres?sslmode=prefer&connect_timeout=5"
 ```
 
 Or, with the binary:
@@ -63,10 +63,10 @@ Or, with the binary:
 ```bash
 export DATA_SOURCE_USER=postgres
 export DATA_SOURCE_PASS=password
-./postgres_exporter --datasource.uri="my-postgres-host:5432/postgres?sslmode=disable"
+./postgres_exporter --datasource.uri="my-postgres-host:5432/postgres?sslmode=prefer&connect_timeout=5"
 ```
 
-See [Connecting to PostgreSQL](connecting.md) for the different ways to specify the database connection, and [Secrets](secrets.md) for how to avoid putting passwords on the command line or in plain environment variables.
+See [Connecting to PostgreSQL](connecting.md) for the different ways to specify the database connection, and [Secrets](secrets.md) for how to avoid putting passwords on the command line or in plain environment variables. `sslmode=prefer` encrypts the connection only when the server supports TLS, and does not verify the server. For servers reached over a network, use `sslmode=verify-full` with a CA certificate — see [Connection-level encryption](secrets.md#connection-level-encryption).
 
 ## Verify it's working
 

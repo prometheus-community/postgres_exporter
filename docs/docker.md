@@ -40,7 +40,7 @@ docker run \
   -e DATA_SOURCE_USER=postgres \
   -e DATA_SOURCE_PASS=password \
   quay.io/prometheuscommunity/postgres-exporter \
-  --datasource.uri="my-postgres-host:5432/postgres?sslmode=disable" \
+  --datasource.uri="my-postgres-host:5432/postgres?sslmode=prefer&connect_timeout=5" \
   --no-collector.stat_bgwriter --log.level=debug
 ```
 
@@ -52,7 +52,7 @@ docker run \
   -e DATA_SOURCE_USER=postgres \
   -v /path/to/pg_password:/run/secrets/pg_password:ro \
   quay.io/prometheuscommunity/postgres-exporter \
-  --datasource.uri="my-postgres-host:5432/postgres?sslmode=disable" \
+  --datasource.uri="my-postgres-host:5432/postgres?sslmode=prefer&connect_timeout=5" \
   --datasource.pass-file=/run/secrets/pg_password
 ```
 

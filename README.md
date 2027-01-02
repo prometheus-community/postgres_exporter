@@ -31,6 +31,8 @@ Test with:
 curl "http://localhost:9187/metrics"
 ```
 
+This example uses `sslmode=disable` because it connects to a local test instance. For servers reached over a network, use `sslmode=verify-full` with a CA certificate — see [Connection-level encryption](docs/secrets.md#connection-level-encryption).
+
 See [Getting Started](docs/getting-started.md) for the other ways to install it, how to point Prometheus at it, and how to supply the password without putting it in an environment variable.
 
 ## Multi-Target Support
@@ -83,7 +85,11 @@ auth_modules:
       password: firstpass
     options:
       # options become key=value parameters of the DSN
-      sslmode: disable
+      sslmode: require
+      # bound the connection attempt, in seconds — recommended, since
+      # --collection-timeout does not bound connection setup and /probe
+      # targets are chosen per request
+      connect_timeout: "5"
 ```
 
 ## Building and running
@@ -298,7 +304,7 @@ This will build the docker image as `prometheuscommunity/postgres_exporter:${bra
 * `datasource.uri`
   The hostname, port, database and query string to connect to, without
   credentials. For example, `my_pg_hostname` or
-  `my_pg_hostname:5432/postgres?sslmode=disable`.
+  `my_pg_hostname:5432/postgres?sslmode=prefer&connect_timeout=5`.
 
 * `datasource.uri-file`
   The same as above but reads the URI from a file. Takes precedence over
@@ -331,7 +337,7 @@ flag to use instead. All the DEPRECATED variables will be removed in v0.22.0.
 * `DATA_SOURCE_URI` (DEPRECATED, use `--datasource.uri`)
    an alternative to `DATA_SOURCE_NAME` which exclusively accepts the hostname
    without a username and password component. For example, `my_pg_hostname` or
-   `my_pg_hostname:5432/postgres?sslmode=disable`.
+   `my_pg_hostname:5432/postgres?sslmode=prefer&connect_timeout=5`.
 
 * `DATA_SOURCE_URI_FILE` (DEPRECATED, use `--datasource.uri-file`)
    The same as above but reads the URI from a file.

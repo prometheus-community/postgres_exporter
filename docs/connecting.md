@@ -6,7 +6,7 @@ sort_rank: 3
 
 ## How the exporter connects
 
-The exporter connects using a standard PostgreSQL [connection string / DSN](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING), e.g. `postgresql://user:pass@host:5432/dbname?sslmode=disable`. Any parameter supported by [github.com/lib/pq](https://github.com/lib/pq) can be included in the DSN's query string (`sslmode`, `connect_timeout`, `application_name`, etc.).
+The exporter connects using a standard PostgreSQL [connection string / DSN](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING), e.g. `postgresql://user:pass@host:5432/dbname?sslmode=prefer`. Any parameter supported by [github.com/lib/pq](https://github.com/lib/pq) can be included in the DSN's query string (`sslmode`, `connect_timeout`, `application_name`, etc.).
 
 Each scrape opens a connection using that DSN, runs the enabled collectors' queries, and closes it — the exporter keeps at most one open connection per configured target at a time. On each successful connection to a target, the exporter also detects the PostgreSQL server version, which determines which version-specific queries collectors use.
 
@@ -52,6 +52,8 @@ The `collect[]` and `exclude[]` parameters described in [Selecting collectors pe
 ## Connection timeout
 
 `--collection-timeout` (default `1m`) bounds how long a scrape is allowed to take before the exporter drops the connection. This protects against connections piling up if the database is slow to respond (e.g. during a large DDL operation holding locks). Values less than `1ms` are invalid.
+
+It bounds the queries and result iteration, not the connection attempt: a target that drops packets can hold a scrape until the operating system gives up (~2 minutes on Linux), and one that accepts the connection but never answers can hold it indefinitely. To bound connection establishment, set [`connect_timeout`](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNECT-CONNECT-TIMEOUT) (in seconds) as a DSN parameter, e.g. `postgresql://user:pass@host:5432/dbname?connect_timeout=5`, or in an `auth_modules` entry's `options` block. This is strongly recommended in multi-target mode, where the `/probe` target is chosen per request — without it, unreachable targets can use up the request slots allowed by `--web.max-requests`.
 
 It is a single exporter-wide setting: the `scrape_timeout` of a Prometheus job is not passed to the exporter. When several jobs scrape the same exporter with different timeouts, for example with [per-scrape collector selection](configuration.md#selecting-collectors-per-scrape), set it a little below the longest `scrape_timeout`. If PostgreSQL is slow, the shorter jobs then time out as a whole instead of returning partial results.
 
