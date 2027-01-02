@@ -16,10 +16,14 @@ package collector
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"net"
 	"regexp"
+	"time"
 
 	"github.com/blang/semver/v4"
+	"github.com/lib/pq"
 	"github.com/prometheus-community/postgres_exporter/config"
 )
 
@@ -63,11 +67,53 @@ func (i *instance) withDatabase(database string) (*instance, error) {
 	return other, nil
 }
 
+// collectionDialer closes connections that outlive a single scrape.
+// With connect_timeout, lib/pq cancels the dial context as soon as the
+// socket is connected, so it cannot be used to track the scrape.
+type collectionDialer struct {
+	collection context.Context
+}
+
+func (d *collectionDialer) Dial(network, address string) (net.Conn, error) {
+	return d.DialContext(context.Background(), network, address)
+}
+
+func (d *collectionDialer) DialTimeout(network, address string, timeout time.Duration) (net.Conn, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	return d.DialContext(ctx, network, address)
+}
+
+func (d *collectionDialer) DialContext(ctx context.Context, network, address string) (net.Conn, error) {
+	var dialer net.Dialer
+	conn, err := dialer.DialContext(ctx, network, address)
+	if err != nil {
+		return nil, err
+	}
+
+	context.AfterFunc(d.collection, func() {
+		// Send a reset on close so lost packets cannot delay TCP teardown.
+		// A successful scrape has already closed the connection.
+		if tcp, ok := conn.(*net.TCPConn); ok {
+			if errors.Is(tcp.SetLinger(0), net.ErrClosed) {
+				return
+			}
+		}
+
+		// Give lib/pq time to send a CancelRequest on a separate connection.
+		// Close the original socket if the read is still blocked.
+		time.AfterFunc(time.Second, func() { _ = conn.Close() })
+	})
+	return conn, nil
+}
+
 func (i *instance) setup(ctx context.Context) error {
-	db, err := sql.Open("postgres", i.dsn)
+	connector, err := pq.NewConnector(i.dsn)
 	if err != nil {
 		return err
 	}
+	connector.Dialer(&collectionDialer{collection: ctx})
+	db := sql.OpenDB(connector)
 	db.SetMaxOpenConns(1)
 	db.SetMaxIdleConns(1)
 	i.db = db
