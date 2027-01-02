@@ -1,0 +1,24 @@
+# One of: breaking, deprecation, new_component, enhancement, bug_fix.
+change_type: breaking
+
+# One of: collector, config, web, mixin, build, all.
+# Put specific collector names in note.
+component: collector
+
+# A short user-facing description. new_component and enhancement render as [FEATURE].
+note: "stat_database_conflicts: move the `pg_stat_database_conflicts_*` metrics from the legacy exporter path to a native `stat_database_conflicts` collector (enabled by default) and rename them."
+
+# One or more issue or PR numbers. Add the PR number after opening it.
+issues: [1474]
+
+# Optional Markdown with upgrade instructions, warnings, tables, or examples.
+# Use subtext: |- for multiline text without a trailing newline.
+# For breaking/deprecation entries, this appears above the release's entry list.
+# For other entries, this appears beneath the entry.
+subtext: |-
+  Update dashboards and alerts for these differences:
+  * The metrics are renamed to follow the Prometheus naming conventions, from `pg_stat_database_conflicts_confl_<name>` to `pg_stat_database_conflicts_<name>_total`, where `<name>` is `tablespace`, `lock`, `snapshot`, `bufferpin`, `deadlock` or, on PostgreSQL 16+, `active_logicalslot`. The old names are no longer exported.
+  * The metrics keep the `datid` and `datname` labels but lose the `server` label and any `--constantLabels` labels.
+  * With several DSNs, only the first one is reported, like every other server-scoped native collector. Previously each configured DSN was reported, with or without `--auto-discover-databases`.
+  * The collector is controlled by `--[no-]collector.stat_database_conflicts` instead of `--disable-default-metrics`, and does not apply `--metric-prefix`.
+  * Counters are wrapped at `2^53` unless `--no-wrap-large-counters` is set.
