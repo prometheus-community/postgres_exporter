@@ -1,0 +1,5 @@
+# HELP pg_stat_database_active_time_seconds_total Time spent executing SQL statements in this database, in seconds
+# TYPE pg_stat_database_active_time_seconds_total counter
+pg_stat_database_active_time_seconds_total{datid="1",datname="alpha"} 1.25
+pg_stat_database_active_time_seconds_total{datid="2",datname="beta"} 3.2
+pg_stat_database_active_time_seconds_total{datid="3",datname="epoch"} 7.8
