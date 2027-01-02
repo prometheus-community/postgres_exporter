@@ -13,108 +13,59 @@
 package collector
 
 import (
-	"context"
+	"errors"
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/prometheus/client_golang/prometheus"
-	dto "github.com/prometheus/client_model/go"
-	"github.com/smartystreets/goconvey/convey"
+	"github.com/prometheus/client_golang/prometheus/testutil"
 )
 
+var statioUserIndexesColumns = []string{
+	"datname",
+	"schemaname",
+	"relname",
+	"indexrelname",
+	"idx_blks_read",
+	"idx_blks_hit",
+}
+
+func newStatioUserIndexesTestCollector(t *testing.T, inst *instance, discovery bool) prometheus.Collector {
+	t.Helper()
+	c, err := NewPGStatioUserIndexesCollector(collectorConfig{databaseDiscoveryEnabled: discovery})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return asPrometheusCollector(c, inst)
+}
+
 func TestPgStatioUserIndexesCollector(t *testing.T) {
-	db, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatalf("Error opening a stub db connection: %s", err)
-	}
-	defer db.Close()
-	inst := &instance{db: db}
-	columns := []string{
-		"datname",
-		"schemaname",
-		"relname",
-		"indexrelname",
-		"idx_blks_read",
-		"idx_blks_hit",
-	}
-	rows := sqlmock.NewRows(columns).
-		AddRow("postgres", "public", "pgtest_accounts", "pgtest_accounts_pkey", 8, 9)
-
-	mock.ExpectQuery(sanitizeQuery(statioUserIndexesQuery)).WillReturnRows(rows)
-
-	collector, err := NewPGStatioUserIndexesCollector(collectorConfig{databaseDiscoveryEnabled: true})
-	if err != nil {
-		t.Fatalf("NewPGStatioUserIndexesCollector() error = %s", err)
-	}
-
-	ch := make(chan prometheus.Metric)
-	go func() {
-		defer close(ch)
-
-		if err := collector.Update(context.Background(), inst, ch); err != nil {
-			t.Errorf("Error calling PGStatioUserIndexesCollector.Update: %s", err)
-		}
-	}()
-	expected := []MetricResult{
-		{labels: labelMap{"datname": "postgres", "schemaname": "public", "relname": "pgtest_accounts", "indexrelname": "pgtest_accounts_pkey"}, value: 8, metricType: dto.MetricType_COUNTER},
-		{labels: labelMap{"datname": "postgres", "schemaname": "public", "relname": "pgtest_accounts", "indexrelname": "pgtest_accounts_pkey"}, value: 9, metricType: dto.MetricType_COUNTER},
-	}
-	convey.Convey("Metrics comparison", t, func() {
-		for _, expect := range expected {
-			m := readMetric(<-ch)
-			convey.So(expect, convey.ShouldResemble, m)
+	t.Run("rows", func(t *testing.T) {
+		inst, mock := newMockInstance(t, "16.0.0")
+		mock.ExpectQuery(statioUserIndexesQuery).WillReturnRows(sqlmock.NewRows(statioUserIndexesColumns).
+			AddRow("postgres", "public", "pgtest_accounts", "pgtest_accounts_pkey", 8, 9).
+			AddRow("app", "sales", "orders", "orders_customer_idx", 18, 19))
+		if err := testutil.CollectAndCompare(newStatioUserIndexesTestCollector(t, inst, true), openTestdata(t, "statio_user_indexes/rows_discovery.prom")); err != nil {
+			t.Error(err)
 		}
 	})
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("there were unfulfilled exceptions: %s", err)
-	}
+	t.Run("no rows", func(t *testing.T) {
+		inst, mock := newMockInstance(t, "16.0.0")
+		mock.ExpectQuery(statioUserIndexesQuery).WillReturnRows(sqlmock.NewRows(statioUserIndexesColumns))
+		if err := testutil.CollectAndCompare(newStatioUserIndexesTestCollector(t, inst, true), openTestdata(t, "statio_user_indexes/empty.prom")); err != nil {
+			t.Error(err)
+		}
+	})
 }
 
 func TestPgStatioUserIndexesCollectorNull(t *testing.T) {
-	db, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatalf("Error opening a stub db connection: %s", err)
-	}
-	defer db.Close()
-	inst := &instance{db: db}
-	columns := []string{
-		"datname",
-		"schemaname",
-		"relname",
-		"indexrelname",
-		"idx_blks_read",
-		"idx_blks_hit",
-	}
-	rows := sqlmock.NewRows(columns).
-		AddRow("postgres", nil, nil, nil, nil, nil)
-
-	mock.ExpectQuery(sanitizeQuery(statioUserIndexesQuery)).WillReturnRows(rows)
-
-	collector, err := NewPGStatioUserIndexesCollector(collectorConfig{databaseDiscoveryEnabled: true})
-	if err != nil {
-		t.Fatalf("NewPGStatioUserIndexesCollector() error = %s", err)
-	}
-
-	ch := make(chan prometheus.Metric)
-	go func() {
-		defer close(ch)
-
-		if err := collector.Update(context.Background(), inst, ch); err != nil {
-			t.Errorf("Error calling PGStatioUserIndexesCollector.Update: %s", err)
-		}
-	}()
-	expected := []MetricResult{
-		{labels: labelMap{"datname": "postgres", "schemaname": "unknown", "relname": "unknown", "indexrelname": "unknown"}, value: 0, metricType: dto.MetricType_COUNTER},
-		{labels: labelMap{"datname": "postgres", "schemaname": "unknown", "relname": "unknown", "indexrelname": "unknown"}, value: 0, metricType: dto.MetricType_COUNTER},
-	}
-	convey.Convey("Metrics comparison", t, func() {
-		for _, expect := range expected {
-			m := readMetric(<-ch)
-			convey.So(expect, convey.ShouldResemble, m)
-		}
-	})
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("there were unfulfilled exceptions: %s", err)
+	inst, mock := newMockInstance(t, "16.0.0")
+	mock.ExpectQuery(statioUserIndexesQuery).WillReturnRows(sqlmock.NewRows(statioUserIndexesColumns).
+		AddRow("postgres", nil, nil, nil, nil, nil))
+	if err := testutil.CollectAndCompare(newStatioUserIndexesTestCollector(t, inst, true), openTestdata(t, "statio_user_indexes/nulls_discovery.prom")); err != nil {
+		t.Error(err)
 	}
 }
 
@@ -124,49 +75,59 @@ func TestPgStatioUserIndexesCollectorNull(t *testing.T) {
 // unconditional connection can never produce two colliding rows, so adding
 // the label there would only be a breaking schema change with no upside.
 func TestPgStatioUserIndexesCollectorOmitsDatnameWithoutDiscovery(t *testing.T) {
-	db, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatalf("Error opening a stub db connection: %s", err)
-	}
-	defer db.Close()
-	inst := &instance{db: db}
-	columns := []string{
-		"datname",
-		"schemaname",
-		"relname",
-		"indexrelname",
-		"idx_blks_read",
-		"idx_blks_hit",
-	}
-	rows := sqlmock.NewRows(columns).
-		AddRow("postgres", "public", "pgtest_accounts", "pgtest_accounts_pkey", 8, 9)
-
-	mock.ExpectQuery(sanitizeQuery(statioUserIndexesQuery)).WillReturnRows(rows)
-
-	collector, err := NewPGStatioUserIndexesCollector(collectorConfig{})
-	if err != nil {
-		t.Fatalf("NewPGStatioUserIndexesCollector() error = %s", err)
-	}
-
-	ch := make(chan prometheus.Metric)
-	go func() {
-		defer close(ch)
-
-		if err := collector.Update(context.Background(), inst, ch); err != nil {
-			t.Errorf("Error calling PGStatioUserIndexesCollector.Update: %s", err)
-		}
-	}()
-	expected := []MetricResult{
-		{labels: labelMap{"schemaname": "public", "relname": "pgtest_accounts", "indexrelname": "pgtest_accounts_pkey"}, value: 8, metricType: dto.MetricType_COUNTER},
-		{labels: labelMap{"schemaname": "public", "relname": "pgtest_accounts", "indexrelname": "pgtest_accounts_pkey"}, value: 9, metricType: dto.MetricType_COUNTER},
-	}
-	convey.Convey("Metrics comparison", t, func() {
-		for _, expect := range expected {
-			m := readMetric(<-ch)
-			convey.So(expect, convey.ShouldResemble, m)
+	t.Run("rows", func(t *testing.T) {
+		inst, mock := newMockInstance(t, "16.0.0")
+		mock.ExpectQuery(statioUserIndexesQuery).WillReturnRows(sqlmock.NewRows(statioUserIndexesColumns).
+			AddRow("postgres", "public", "pgtest_accounts", "pgtest_accounts_pkey", 8, 9).
+			AddRow("app", "sales", "orders", "orders_customer_idx", 18, 19))
+		if err := testutil.CollectAndCompare(newStatioUserIndexesTestCollector(t, inst, false), openTestdata(t, "statio_user_indexes/rows.prom")); err != nil {
+			t.Error(err)
 		}
 	})
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Errorf("there were unfulfilled exceptions: %s", err)
+	t.Run("nulls", func(t *testing.T) {
+		inst, mock := newMockInstance(t, "16.0.0")
+		mock.ExpectQuery(statioUserIndexesQuery).WillReturnRows(sqlmock.NewRows(statioUserIndexesColumns).
+			AddRow("postgres", nil, nil, nil, nil, nil))
+		if err := testutil.CollectAndCompare(newStatioUserIndexesTestCollector(t, inst, false), openTestdata(t, "statio_user_indexes/nulls.prom")); err != nil {
+			t.Error(err)
+		}
+	})
+}
+
+func TestPgStatioUserIndexesCollectorErrors(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		want  string
+		setup func(sqlmock.Sqlmock)
+	}{
+		{"query error", "query failed", func(mock sqlmock.Sqlmock) {
+			mock.ExpectQuery(statioUserIndexesQuery).WillReturnError(errors.New("query failed"))
+		}},
+		{"scan error", "Scan error", func(mock sqlmock.Sqlmock) {
+			mock.ExpectQuery(statioUserIndexesQuery).WillReturnRows(sqlmock.NewRows(statioUserIndexesColumns).
+				AddRow("postgres", "public", "pgtest_accounts", "pgtest_accounts_pkey", "not an integer", 9))
+		}},
+		// Unlike the other labels, a NULL datname must not fall back to "unknown".
+		{"null datname", `name "datname": converting NULL to string`, func(mock sqlmock.Sqlmock) {
+			mock.ExpectQuery(statioUserIndexesQuery).WillReturnRows(sqlmock.NewRows(statioUserIndexesColumns).
+				AddRow(nil, "public", "pgtest_accounts", "pgtest_accounts_pkey", 8, 9))
+		}},
+		{"iteration error", "iteration failed", func(mock sqlmock.Sqlmock) {
+			mock.ExpectQuery(statioUserIndexesQuery).WillReturnRows(sqlmock.NewRows(statioUserIndexesColumns).
+				AddRow("postgres", "public", "pgtest_accounts", "pgtest_accounts_pkey", 8, 9).
+				AddRow("app", "sales", "orders", "orders_customer_idx", 18, 19).
+				RowError(1, errors.New("iteration failed")))
+		}},
+	} {
+		for _, discovery := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s, discovery %t", test.name, discovery), func(t *testing.T) {
+				inst, mock := newMockInstance(t, "16.0.0")
+				test.setup(mock)
+				err := testutil.CollectAndCompare(newStatioUserIndexesTestCollector(t, inst, discovery), openTestdata(t, "statio_user_indexes/empty.prom"))
+				if err == nil || !strings.Contains(err.Error(), test.want) {
+					t.Errorf("error = %v, want %q", err, test.want)
+				}
+			})
+		}
 	}
 }

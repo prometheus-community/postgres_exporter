@@ -1,0 +1,8 @@
+# HELP pg_statio_user_indexes_idx_blks_hit_total Number of buffer hits in this index
+# TYPE pg_statio_user_indexes_idx_blks_hit_total counter
+pg_statio_user_indexes_idx_blks_hit_total{datname="app",indexrelname="orders_customer_idx",relname="orders",schemaname="sales"} 19
+pg_statio_user_indexes_idx_blks_hit_total{datname="postgres",indexrelname="pgtest_accounts_pkey",relname="pgtest_accounts",schemaname="public"} 9
+# HELP pg_statio_user_indexes_idx_blks_read_total Number of disk blocks read from this index
+# TYPE pg_statio_user_indexes_idx_blks_read_total counter
+pg_statio_user_indexes_idx_blks_read_total{datname="app",indexrelname="orders_customer_idx",relname="orders",schemaname="sales"} 18
+pg_statio_user_indexes_idx_blks_read_total{datname="postgres",indexrelname="pgtest_accounts_pkey",relname="pgtest_accounts",schemaname="public"} 8
