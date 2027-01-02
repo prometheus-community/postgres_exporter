@@ -1,0 +1,18 @@
+# One of: breaking, deprecation, new_component, enhancement, bug_fix.
+change_type: enhancement
+
+# One of: collector, config, web, mixin, build, all.
+# Put specific collector names in note.
+component: collector
+
+# A short user-facing description. new_component and enhancement render as [FEATURE].
+note: "stat_user_tables: export `vacuum_time_seconds_total`, `autovacuum_time_seconds_total`, `analyze_time_seconds_total` and `autoanalyze_time_seconds_total` from `pg_stat_user_tables` on PostgreSQL 18+"
+
+# One or more issue or PR numbers. Add the PR number after opening it.
+issues: [1227, 1495]
+
+# Optional Markdown with upgrade instructions, warnings, tables, or examples.
+# Use subtext: |- for multiline text without a trailing newline.
+# For breaking/deprecation entries, this appears above the release's entry list.
+# For other entries, this appears beneath the entry.
+subtext:
