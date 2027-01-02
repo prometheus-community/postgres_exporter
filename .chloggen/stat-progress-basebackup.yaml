@@ -1,0 +1,4 @@
+change_type: new_component
+component: collector
+note: "stat_progress_basebackup: add an opt-in collector for base backup progress by PID on PostgreSQL 13+"
+issues: [1113]

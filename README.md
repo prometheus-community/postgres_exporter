@@ -189,6 +189,9 @@ This will build the docker image as `prometheuscommunity/postgres_exporter:${bra
 * `[no-]collector.stat_io`
   Enable the `stat_io` collector (default: disabled).
 
+* `[no-]collector.stat_progress_basebackup`
+  Enable [per-PID base backup progress](docs/configuration.md#base-backup-progress) for PostgreSQL 13+ (default: disabled). Frequent backups can cause high series churn.
+
 * `[no-]collector.stat_progress_vacuum`
   Enable the `stat_progress_vacuum` collector (default: enabled).
 
@@ -574,4 +577,13 @@ make test
 docker run -p 5432:5432 -e POSTGRES_DB=circle_test -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=test -d postgres
 # Run the integration tests
 DATA_SOURCE_NAME='postgresql://postgres:test@localhost:5432/circle_test?sslmode=disable' GOOPTS='-v -tags integration' make test
+```
+
+The base backup integration test expects an idle server by default. For the
+live check, keep a single `pg_basebackup` running on a dedicated PostgreSQL 13+
+test server throughout the test. The test connection must see the backup and
+be able to `SET ROLE pg_read_all_settings` to check restricted visibility.
+
+```sh
+TEST_LIVE_BASEBACKUP=1 go test -count=1 -tags integration ./collector -run '^TestPGStatProgressBasebackupIntegration$'
 ```

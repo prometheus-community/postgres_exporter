@@ -34,6 +34,7 @@ const (
 	statCheckpointerSubsystem        = config.CollectorStatCheckpointer
 	statDatabaseSubsystem            = config.CollectorStatDatabase
 	statIOSubsystem                  = config.CollectorStatIO
+	progressBasebackupSubsystem      = config.CollectorStatProgressBasebackup
 	progressVacuumSubsystem          = config.CollectorStatProgressVacuum
 	statReplicationSubsystem         = config.CollectorStatReplication
 	statSLRUSubsystem                = config.CollectorStatSLRU
