@@ -50,7 +50,7 @@ func writeFilterError(w http.ResponseWriter, err error) {
 	http.Error(w, fmt.Sprintf("invalid collect[]/exclude[] parameters: %v", err), http.StatusBadRequest)
 }
 
-func handleMetrics(exporterMetrics prometheus.Collector, runtime *collector.Runtime) (http.Handler, error) {
+func handleMetrics(exporterMetrics prometheus.Collector, runtime *collector.Runtime, timeouts scrapeTimeouts) (http.Handler, error) {
 	unfiltered, err := newScrapeHandler(append([]prometheus.Collector{exporterMetrics}, runtime.Collectors()...)...)
 	if err != nil {
 		return nil, err
@@ -59,7 +59,8 @@ func handleMetrics(exporterMetrics prometheus.Collector, runtime *collector.Runt
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		params := r.URL.Query()
 		include, exclude := params["collect[]"], params["exclude[]"]
-		if len(include) == 0 && len(exclude) == 0 {
+		timeout := timeouts.limit(r, runtime.CollectionTimeout())
+		if len(include) == 0 && len(exclude) == 0 && timeout >= runtime.CollectionTimeout() {
 			unfiltered.ServeHTTP(w, r)
 			return
 		}
@@ -68,6 +69,7 @@ func handleMetrics(exporterMetrics prometheus.Collector, runtime *collector.Runt
 			writeFilterError(w, err)
 			return
 		}
+		collectors = runtime.LimitCollectionTimeout(collectors, timeout)
 		serveScrape(w, r, append([]prometheus.Collector{exporterMetrics}, collectors...)...)
 	}), nil
 }

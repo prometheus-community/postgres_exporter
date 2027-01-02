@@ -37,6 +37,7 @@ func TestHandleProbeRequiresTarget(t *testing.T) {
 		promslog.NewNopLogger(),
 		authHandler,
 		config.NewConfigWithDefaults(),
+		scrapeTimeouts{},
 	)
 	request := httptest.NewRequest(http.MethodGet, "/probe", nil)
 	response := httptest.NewRecorder()
@@ -70,6 +71,7 @@ func TestHandleProbeRedactsTargetPassword(t *testing.T) {
 		slog.New(slog.NewTextHandler(&logs, nil)),
 		authHandler,
 		config.NewConfigWithDefaults(),
+		scrapeTimeouts{},
 	)
 	target := "postgresql://probe_user:" + password + "@" + address + "/postgres"
 	request := httptest.NewRequest(http.MethodGet, "/probe?target="+target, nil)
@@ -97,6 +99,7 @@ func TestHandleProbeMalformedTargetOmitsPassword(t *testing.T) {
 		slog.New(slog.NewTextHandler(&logs, nil)),
 		authHandler,
 		config.NewConfigWithDefaults(),
+		scrapeTimeouts{},
 	)
 	// The port is not a number, so the target does not parse as a URL.
 	target := "postgresql://probe_user:" + password + "@127.0.0.1:invalid/postgres"
