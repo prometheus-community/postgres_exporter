@@ -63,8 +63,9 @@ var (
 		[]string{"datname"}, nil,
 	)
 
-	pgDatabaseQuery     = "SELECT pg_database.datname, pg_database.datconnlimit FROM pg_database;"
-	pgDatabaseSizeQuery = "SELECT pg_database_size(oid) FROM pg_database WHERE datname = $1"
+	pgDatabaseQuery       = "SELECT pg_database.datname, pg_database.datconnlimit FROM pg_database;"
+	pgDatabaseSizeQuery   = "SELECT pg_database_size(oid) FROM pg_database WHERE datname = $1"
+	pgDatabaseExistsQuery = "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = $1)"
 )
 
 // Update implements Collector and exposes database size and connection limits.
@@ -127,6 +128,12 @@ func (c PGDatabaseCollector) Update(ctx context.Context, instance *instance, ch 
 			continue
 		}
 		if err != nil {
+			// A drop that lands while pg_database_size runs is an error,
+			// not an empty result. Skip the database if it is gone.
+			var exists bool
+			if db.QueryRowContext(ctx, pgDatabaseExistsQuery, datname).Scan(&exists) == nil && !exists {
+				continue
+			}
 			return err
 		}
 
