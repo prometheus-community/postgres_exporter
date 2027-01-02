@@ -41,11 +41,19 @@ var (
 		prometheus.Labels{},
 	)
 
+	// Autovacuum reports its activity as "autovacuum: <command> <schema>.<relation>",
+	// followed by " (to prevent wraparound)" for anti-wraparound vacuums and by
+	// the block number for BRIN summarize work items. The suffix is stripped so
+	// relname holds just the relation name.
 	statActivityAutovacuumQuery = `
     SELECT
 		COALESCE(datname, '') AS datname,
 		SPLIT_PART(REGEXP_REPLACE(query, '^autovacuum: (VACUUM( ANALYZE)?|ANALYZE|BRIN summarize) ', ''), '.', 1) AS schemaname,
-		SPLIT_PART(query, '.', 2) AS relname,
+		CASE
+			WHEN query LIKE 'autovacuum: BRIN summarize %'
+				THEN REGEXP_REPLACE(SPLIT_PART(query, '.', 2), ' [0-9]+$', '')
+			ELSE REGEXP_REPLACE(SPLIT_PART(query, '.', 2), ' [(]to prevent wraparound[)]$', '')
+		END AS relname,
 		EXTRACT(EPOCH FROM xact_start) AS timestamp_seconds
     FROM
     	pg_catalog.pg_stat_activity
