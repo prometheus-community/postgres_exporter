@@ -23,7 +23,13 @@ GRANT CONNECT ON DATABASE postgres TO postgres_exporter;
 GRANT pg_monitor TO postgres_exporter;
 ```
 
-`pg_read_all_stats` is a narrower alternative to `pg_monitor` if you only need read access to statistics views and not the other privileges `pg_monitor` bundles.
+`pg_read_all_stats` is a narrower alternative to `pg_monitor` if you only need read access to statistics views and not the other privileges `pg_monitor` bundles. It doesn't cover the `wal` collector (enabled by default), which calls `pg_ls_waldir()`. By default only superusers and `pg_monitor` can run that function, so with `pg_read_all_stats` also grant:
+
+```sql
+GRANT EXECUTE ON FUNCTION pg_catalog.pg_ls_waldir() TO postgres_exporter;
+```
+
+If you can't grant it, as on some managed services, turn the collector off with `--no-collector.wal`.
 
 Connect using the `postgres` database in your DSN, e.g.:
 
