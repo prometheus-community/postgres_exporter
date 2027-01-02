@@ -74,6 +74,7 @@ GRANT SELECT ON postgres_exporter.pg_stat_statements TO postgres_exporter;
 A few collectors need an extension installed in the target database before they'll return data:
 
 - `stat_statements` — requires `CREATE EXTENSION pg_stat_statements;` (and, on managed services like RDS, adding it to `shared_preload_libraries` and rebooting the instance — see [Running Against AWS RDS](aws-rds.md)).
+- `stat_statements_info` — requires the same setup as `stat_statements`, on PostgreSQL 14+. If you upgraded the server from an older version, also run `ALTER EXTENSION pg_stat_statements UPDATE;`. Without the `pg_stat_statements_info` view, this collector reports nothing and logs no error.
 - `buffercache_summary` — requires `CREATE EXTENSION pg_buffercache;`, and only runs on PostgreSQL 16+.
 
 Collector failures are independent and logged per-collector — a missing extension causes that one collector's metrics to be absent (with an error in the logs), not the whole scrape to fail.

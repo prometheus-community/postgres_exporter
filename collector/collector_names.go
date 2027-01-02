@@ -38,6 +38,7 @@ const (
 	statReplicationSubsystem         = config.CollectorStatReplication
 	statSLRUSubsystem                = config.CollectorStatSLRU
 	statStatementsSubsystem          = config.CollectorStatStatements
+	statStatementsInfoSubsystem      = config.CollectorStatStatementsInfo
 	statWALSubsystem                 = config.CollectorStatWAL
 	userTableSubsystem               = config.CollectorStatUserTables
 	statWalReceiverSubsystem         = config.CollectorStatWalReceiver
