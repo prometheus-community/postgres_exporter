@@ -58,7 +58,7 @@ func TestNewRuntimeCollectorsWithoutDataSource(t *testing.T) {
 	}
 	defer runtime.Close()
 
-	if got, want := len(runtime.Collectors()), 1; got != want {
+	if got, want := len(runtime.Collectors()), 2; got != want {
 		t.Fatalf("len(Collectors()) = %d, want %d", got, want)
 	}
 }

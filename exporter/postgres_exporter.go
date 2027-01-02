@@ -337,11 +337,7 @@ type Exporter struct {
 	dsn              []string
 	userQueriesPath  string
 	constantLabels   prometheus.Labels
-	duration         prometheus.Gauge
-	error            prometheus.Gauge
-	psqlUp           prometheus.Gauge
 	userQueriesError *prometheus.GaugeVec
-	totalScrapes     prometheus.Counter
 
 	// servers are used to allow re-using the DB connection between scrapes.
 	// servers contains metrics map and query overrides.
@@ -472,33 +468,6 @@ func NewExporter(dsn []string, logger *slog.Logger, opts ...ExporterOpt) *Export
 }
 
 func (e *Exporter) setupInternalMetrics() {
-	e.duration = prometheus.NewGauge(prometheus.GaugeOpts{
-		Namespace:   namespace,
-		Subsystem:   exporter,
-		Name:        "last_scrape_duration_seconds",
-		Help:        "Duration of the last scrape of metrics from PostgreSQL.",
-		ConstLabels: e.constantLabels,
-	})
-	e.totalScrapes = prometheus.NewCounter(prometheus.CounterOpts{
-		Namespace:   namespace,
-		Subsystem:   exporter,
-		Name:        "scrapes_total",
-		Help:        "Total number of times PostgreSQL was scraped for metrics.",
-		ConstLabels: e.constantLabels,
-	})
-	e.error = prometheus.NewGauge(prometheus.GaugeOpts{
-		Namespace:   namespace,
-		Subsystem:   exporter,
-		Name:        "last_scrape_error",
-		Help:        "Whether the last scrape of metrics from PostgreSQL resulted in an error (1 for error, 0 for success).",
-		ConstLabels: e.constantLabels,
-	})
-	e.psqlUp = prometheus.NewGauge(prometheus.GaugeOpts{
-		Namespace:   namespace,
-		Name:        "up",
-		Help:        "Whether the last scrape of metrics from PostgreSQL was able to connect to the server (1 for yes, 0 for no).",
-		ConstLabels: e.constantLabels,
-	})
 	e.userQueriesError = prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Namespace:   namespace,
 		Subsystem:   exporter,
@@ -519,10 +488,6 @@ func (e *Exporter) Collect(ch chan<- prometheus.Metric) {
 
 	e.scrape(ctx, ch)
 
-	ch <- e.duration
-	ch <- e.totalScrapes
-	ch <- e.error
-	ch <- e.psqlUp
 	e.userQueriesError.Collect(ch)
 }
 
@@ -603,43 +568,14 @@ func (e *Exporter) checkMapVersions(ctx context.Context, ch chan<- prometheus.Me
 }
 
 func (e *Exporter) scrape(ctx context.Context, ch chan<- prometheus.Metric) {
-	defer func(begun time.Time) {
-		e.duration.Set(time.Since(begun).Seconds())
-	}(time.Now())
-
-	e.totalScrapes.Inc()
-
 	dsns := e.dsn
 	if e.autoDiscoverDatabases {
 		dsns = e.discoverDatabaseDSNs(ctx)
 	}
 
-	var errorsCount int
-	var connectionErrorsCount int
-
 	for _, dsn := range dsns {
 		if err := e.scrapeDSN(ctx, ch, dsn); err != nil {
-			errorsCount++
-
 			e.logger.Error("error scraping dsn", "err", config.RedactError(err, dsn), "dsn", loggableDSN(dsn))
-
-			if _, ok := err.(*ErrorConnectToServer); ok {
-				connectionErrorsCount++
-			}
 		}
-	}
-
-	switch {
-	case connectionErrorsCount >= len(dsns):
-		e.psqlUp.Set(0)
-	default:
-		e.psqlUp.Set(1) // Didn't fail, can mark connection as up for this scrape.
-	}
-
-	switch errorsCount {
-	case 0:
-		e.error.Set(0)
-	default:
-		e.error.Set(1)
 	}
 }
