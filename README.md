@@ -442,7 +442,7 @@ rich self-documenting metrics for the exporter.
 
 This feature is deprecated in favor of built-in collector functions. For generic SQL database monitoring see the [sql_exporter](https://github.com/burningalchemist/sql_exporter).
 
-The -extend.query-path command-line argument specifies a YAML file containing additional queries to run.
+The `--extend.query-path` command-line argument specifies a YAML file containing additional queries to run.
 Some examples are provided in [queries.yaml](queries.yaml).
 
 ### Disabling default metrics
