@@ -1,5 +1,7 @@
 <!-- next version -->
 
+* [CHANGE] Remove the deprecated `PG_EXPORTER_*`, `DATA_SOURCE_URI`, `DATA_SOURCE_URI_FILE`, `DATA_SOURCE_USER_FILE` and `DATA_SOURCE_PASS_FILE` environment variables; use their CLI flags instead. `DATA_SOURCE_NAME`, `DATA_SOURCE_USER` and `DATA_SOURCE_PASS` remain supported.
+
 ## 0.21.1 / 2026-11-18
 
 * [CHANGE] Fix container image publishing #1469
