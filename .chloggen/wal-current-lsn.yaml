@@ -1,0 +1,4 @@
+change_type: enhancement
+component: collector
+note: "wal: expose pg_wal_current_lsn_bytes independently of WAL senders on PostgreSQL 10+"
+issues: [1018]
