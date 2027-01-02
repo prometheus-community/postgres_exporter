@@ -81,11 +81,13 @@ var errDumpMaps = errors.New("dumpmaps requested")
 type collectorFlagSet map[string]*bool
 
 type pgStatStatementsFlags struct {
-	includeQuery     *bool
-	queryLength      *uint
-	limit            *uint
-	excludeDatabases *string
-	excludeUsers     *string
+	includeBlockMetrics *bool
+	includeWALMetrics   *bool
+	includeQuery        *bool
+	queryLength         *uint
+	limit               *uint
+	excludeDatabases    *string
+	excludeUsers        *string
 }
 
 func newCollectorFlags() collectorFlagSet {
@@ -112,6 +114,14 @@ func newCollectorFlags() collectorFlagSet {
 
 func newPGStatStatementsFlags() pgStatStatementsFlags {
 	return pgStatStatementsFlags{
+		includeBlockMetrics: kingpin.Flag(
+			"collector.stat_statements.include_block_metrics",
+			"Export per-statement shared, local and temporary block counters.",
+		).Default(strconv.FormatBool(config.DefaultPGStatStatementsIncludeBlockMetrics)).Bool(),
+		includeWALMetrics: kingpin.Flag(
+			"collector.stat_statements.include_wal_metrics",
+			"Export per-statement WAL generation (PostgreSQL 13+) counters.",
+		).Default(strconv.FormatBool(config.DefaultPGStatStatementsIncludeWALMetrics)).Bool(),
 		includeQuery: kingpin.Flag(
 			"collector.stat_statements.include_query",
 			"Enable selecting statement query together with queryId. (default: disabled)",
@@ -330,11 +340,13 @@ func buildConfig(dsns []string) (config.Config, error) {
 		Threshold: *longRunningTransactionsThreshold,
 	}
 	cfg.PGStatStatements = config.PGStatStatementsConfig{
-		IncludeQuery:     *statStatementsFlags.includeQuery,
-		QueryLength:      *statStatementsFlags.queryLength,
-		Limit:            *statStatementsFlags.limit,
-		ExcludeDatabases: splitList(*statStatementsFlags.excludeDatabases),
-		ExcludeUsers:     splitList(*statStatementsFlags.excludeUsers),
+		IncludeBlockMetrics: *statStatementsFlags.includeBlockMetrics,
+		IncludeWALMetrics:   *statStatementsFlags.includeWALMetrics,
+		IncludeQuery:        *statStatementsFlags.includeQuery,
+		QueryLength:         *statStatementsFlags.queryLength,
+		Limit:               *statStatementsFlags.limit,
+		ExcludeDatabases:    splitList(*statStatementsFlags.excludeDatabases),
+		ExcludeUsers:        splitList(*statStatementsFlags.excludeUsers),
 	}
 	return cfg, nil
 }
