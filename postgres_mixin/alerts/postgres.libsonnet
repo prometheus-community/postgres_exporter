@@ -1,9 +1,28 @@
 {
+  local connectionLabels = $._config.groupLabels + $._config.instanceLabels,
+  local connectionConfig = $._config { agg: std.join(', ', connectionLabels) },
+  local prefix = $._config.connectionRecordingPrefix,
+  local level = prefix + '_' + std.join('_', connectionLabels),
+  local activity = {
+    record: level + ':pg_stat_activity_count:sum',
+    expr: 'sum by (%(agg)s) (pg_stat_activity_count{%(postgresExporterSelector)s})' % connectionConfig,
+  },
+  local limit = {
+    record: level + ':pg_connections_limit:sum',
+    expr: std.rstripChars(|||
+      sum by (%(agg)s) (pg_settings_max_connections{%(postgresExporterSelector)s})
+      -
+      sum by (%(agg)s) (pg_settings_superuser_reserved_connections{%(postgresExporterSelector)s})
+    ||| % connectionConfig, '\n'),
+  },
+  local used = if prefix == '' then activity.expr else activity.record,
+  local available = if prefix == '' then limit.expr else limit.record,
+
   prometheusAlerts+:: {
     groups+: [
       {
         name: 'PostgreSQL',
-        rules: [
+        rules: (if prefix == '' then [] else [activity, limit]) + [
           {
             alert: 'PostgreSQLMaxConnectionsReached',
             annotations: {
@@ -11,12 +30,10 @@
               summary: 'Postgres connections count is over the maximum amount.',
             },
             expr: |||
-              sum by (%(agg)s) (pg_stat_activity_count{%(postgresExporterSelector)s})
+              %s
               >=
-              sum by (%(agg)s) (pg_settings_max_connections{%(postgresExporterSelector)s})
-              -
-              sum by (%(agg)s) (pg_settings_superuser_reserved_connections{%(postgresExporterSelector)s})
-            ||| % $._config { agg: std.join(', ', $._config.groupLabels + $._config.instanceLabels) },
+              %s
+            ||| % [used, available],
             'for': '1m',
             labels: {
               severity: 'warning',
@@ -29,14 +46,12 @@
               summary: 'Postgres connections count is over 80% of maximum amount.',
             },
             expr: |||
-              sum by (%(agg)s) (pg_stat_activity_count{%(postgresExporterSelector)s})
+              %s
               >
               (
-                sum by (%(agg)s) (pg_settings_max_connections{%(postgresExporterSelector)s})
-                -
-                sum by (%(agg)s) (pg_settings_superuser_reserved_connections{%(postgresExporterSelector)s})
+                %s
               ) * 0.8
-            ||| % $._config { agg: std.join(', ', $._config.groupLabels + $._config.instanceLabels) },
+            ||| % [used, std.strReplace(available, '\n', '\n  ')],
             'for': '10m',
             labels: {
               severity: 'warning',

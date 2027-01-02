@@ -24,11 +24,28 @@ If not already set, you may also need to set your path appropriately:
 $ PATH=$PATH:$(go env GOPATH)/bin
 ```
 
-You can then build the Prometheus rules files `alerts.yaml` and
-`rules.yaml` and a directory `dashboard_out` with the JSON dashboard files
-for Grafana:
+Run `make build` to generate `alerts.yaml` and the Grafana dashboards.
+By default the connection alerts query exporter metrics directly.
+
+### Optional connection recordings
+
+Set `_config.connectionRecordingPrefix` to a nonempty metric name prefix
+such as `east`. Use a distinct prefix for each deployment sharing Prometheus,
+especially when different exporter selectors produce the same grouping labels.
+See [connections.jsonnet](connections.jsonnet) for a multi-cluster example.
+
+Load the entire generated `PostgreSQL` group in `alerts.yaml`. Its first two
+rules compute the total activity and the maximum minus reserved connections
+once per evaluation for both `PostgreSQLHighConnections` and
+`PostgreSQLMaxConnectionsReached`. Keeping the counts separate preserves the
+connection count in alert annotations. This stores two additional series per
+fully populated group and leaves exporter scrape load unchanged.
+
+To generate and test the example from this directory:
+
 ```bash
-$ make build
+mixtool generate all connections.jsonnet
+promtool test rules connections.test.yaml
 ```
 
 To run the alert tests, install `jsonnet` and `promtool` and run `make test`

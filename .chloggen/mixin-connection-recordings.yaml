@@ -1,0 +1,7 @@
+change_type: enhancement
+component: mixin
+note: "Add optional shared recording rules for the two PostgreSQL connection alerts"
+issues: [1278]
+subtext: |-
+  Set `_config.connectionRecordingPrefix` to a distinct prefix per deployment to enable recordings in the alert group.
+  The default empty prefix keeps both alerts querying exporter metrics directly.
