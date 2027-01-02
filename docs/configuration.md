@@ -62,6 +62,7 @@ and `datname` labels; update dashboards and alerts to use the names without
 | Collector | Default | What it tells you |
 |---|---|---|
 | `replication` | enabled | Whether this instance is a replica, and if so how far behind it is replaying (in seconds). The simplest replication-lag signal. Amazon Aurora PostgreSQL doesn't support `pg_last_xact_replay_timestamp()` and `pg_last_wal_receive_lsn()`, so there it reports only whether the instance is a replica; the `aurora_replica_status` collector reports the replica lag. |
+| `stat_progress_basebackup` | disabled | Progress per active backup PID from `pg_stat_progress_basebackup` on PostgreSQL 13+. See [Base backup progress](#base-backup-progress). |
 | `stat_replication` | enabled | Seen from the primary: for each connected standby, how many WAL bytes it is behind on sent/written/flushed/replayed, plus the primary's current WAL position. From `pg_stat_replication`. |
 | `replication_slots` | enabled | Per slot: whether it's active, and how much WAL the slot is holding back. An inactive slot quietly retaining WAL is a classic way to fill a disk. On PostgreSQL 17+ it also reports whether a logical slot was invalidated by a conflict with recovery, when the slot became inactive, and whether it is a failover slot or was synced from a primary. From `pg_replication_slots`. |
 | `stat_archiver` | enabled | WAL archiving: count of archived and failed segments, and seconds since the last successful archive. Catches a broken `archive_command` before it fills `pg_wal`. From `pg_stat_archiver`. |
@@ -73,6 +74,33 @@ and `datname` labels; update dashboards and alerts to use the names without
 | `aurora_global_db_status` | disabled | **Amazon Aurora PostgreSQL only.** For each secondary cluster of an Aurora global database, by AWS Region: storage (durability) lag and recovery point objective (RPO) lag behind the primary cluster, in seconds. On non-Aurora servers it reports nothing. From `aurora_global_db_status()`. |
 | `aurora_replica_status` | disabled | **Amazon Aurora PostgreSQL only.** For each instance in the cluster: replica lag behind the writer, replay latency, and pending page reads. On non-Aurora servers it reports nothing. From `aurora_replica_status()`. |
 | `aurora_stat_logical_wal_cache` | disabled | **Amazon Aurora PostgreSQL only.** Per logical replication slot: WAL cache hits, misses, and read requests. Requires Aurora PostgreSQL 11.17, 12.12, 13.8, 14.7, 15.2 or later; on older versions, on readers (Aurora Replicas), where the function isn't supported, and on non-Aurora servers it reports nothing. From `aurora_stat_logical_wal_cache()`. |
+
+#### Base backup progress
+
+Enable `--collector.stat_progress_basebackup` on the server sending the backup.
+Grant `pg_read_all_stats` or `pg_monitor` to see other roles' backups. Rows with
+a hidden phase are skipped. Older servers and idle servers emit no samples.
+
+Each gauge identifies the sending process by `pid`. Only the phase gauge also
+has a `phase` label. It reports 1 for the current PostgreSQL phase, so two
+backups in the same phase remain distinguishable.
+
+| Gauge | Meaning |
+|---|---|
+| `pg_stat_progress_basebackup_phase` | Current phase of this backup |
+| `pg_stat_progress_basebackup_estimated_bytes` | Estimated backup size, which can change as streaming progresses |
+| `pg_stat_progress_basebackup_streamed_bytes` | Bytes streamed so far |
+| `pg_stat_progress_basebackup_tablespaces` | Tablespaces to stream |
+| `pg_stat_progress_basebackup_tablespaces_streamed` | Tablespaces streamed so far |
+
+A NULL value omits only that gauge for that PID. For example, an unknown size
+leaves `estimated_bytes` absent while `streamed_bytes` still tracks progress.
+
+Each active backup produces up to five samples per scrape. New PIDs create
+new time series, and each phase change creates another phase series. Frequent
+backups can cause high series churn over the retention period. Samples stop
+when the backup ends. PostgreSQL can reuse PIDs, so a PID is not a permanent
+backup identifier.
 
 ### Checkpoints, buffers, and I/O
 

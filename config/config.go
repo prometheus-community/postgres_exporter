@@ -62,6 +62,7 @@ const (
 	CollectorStatBGWriter            = "stat_bgwriter"
 	CollectorStatCheckpointer        = "stat_checkpointer"
 	CollectorStatDatabase            = "stat_database"
+	CollectorStatProgressBasebackup  = "stat_progress_basebackup"
 	CollectorStatProgressVacuum      = "stat_progress_vacuum"
 	CollectorStatReplication         = "stat_replication"
 	CollectorStatSLRU                = "stat_slru"
@@ -235,6 +236,7 @@ func DefaultCollectorConfig() map[string]bool {
 		CollectorStatBGWriter:            true,
 		CollectorStatCheckpointer:        false,
 		CollectorStatDatabase:            true,
+		CollectorStatProgressBasebackup:  false,
 		CollectorStatProgressVacuum:      true,
 		CollectorStatReplication:         true,
 		CollectorStatSLRU:                false,

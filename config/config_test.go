@@ -61,6 +61,9 @@ func TestNewConfigWithDefaults(t *testing.T) {
 	if got, want := cfg.Collectors[CollectorStatSLRU], false; got != want {
 		t.Fatalf("Collectors[%q] = %t, want %t", CollectorStatSLRU, got, want)
 	}
+	if enabled, ok := cfg.Collectors[CollectorStatProgressBasebackup]; !ok || enabled {
+		t.Fatalf("expected %q to be registered and disabled by default", CollectorStatProgressBasebackup)
+	}
 	if got, want := cfg.Collectors[CollectorStatWAL], true; got != want {
 		t.Fatalf("Collectors[%q] = %t, want %t", CollectorStatWAL, got, want)
 	}
