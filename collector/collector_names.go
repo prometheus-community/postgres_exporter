@@ -36,6 +36,7 @@ const (
 	statIOSubsystem                  = config.CollectorStatIO
 	progressVacuumSubsystem          = config.CollectorStatProgressVacuum
 	statReplicationSubsystem         = config.CollectorStatReplication
+	statSLRUSubsystem                = config.CollectorStatSLRU
 	statStatementsSubsystem          = config.CollectorStatStatements
 	statWALSubsystem                 = config.CollectorStatWAL
 	userTableSubsystem               = config.CollectorStatUserTables

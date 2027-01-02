@@ -64,6 +64,7 @@ const (
 	CollectorStatDatabase            = "stat_database"
 	CollectorStatProgressVacuum      = "stat_progress_vacuum"
 	CollectorStatReplication         = "stat_replication"
+	CollectorStatSLRU                = "stat_slru"
 	CollectorStatStatements          = "stat_statements"
 	CollectorStatIO                  = "stat_io"
 	CollectorStatWAL                 = "stat_wal"
@@ -236,6 +237,7 @@ func DefaultCollectorConfig() map[string]bool {
 		CollectorStatDatabase:            true,
 		CollectorStatProgressVacuum:      true,
 		CollectorStatReplication:         true,
+		CollectorStatSLRU:                false,
 		CollectorStatStatements:          false,
 		CollectorStatIO:                  false,
 		CollectorStatWAL:                 true,
