@@ -77,6 +77,11 @@ func TestHandleProbeRedactsTargetPassword(t *testing.T) {
 	handler.ServeHTTP(httptest.NewRecorder(), request)
 
 	output := logs.String()
+	for _, msg := range []string{"no auth_module specified", "Established new database connection"} {
+		if strings.Contains(output, msg) {
+			t.Errorf("unexpected info log %q:\n%s", msg, output)
+		}
+	}
 	if strings.Contains(output, password) {
 		t.Fatalf("logs contain the target password:\n%s", output)
 	}

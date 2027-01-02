@@ -560,7 +560,11 @@ func (e *Exporter) checkMapVersions(ctx context.Context, ch chan<- prometheus.Me
 
 	// Check if semantic version changed and recalculate maps if needed.
 	if semanticVersion.NE(server.lastMapVersion) || server.metricMap == nil {
-		e.logger.Info("Semantic version changed", "server", server, "from", server.lastMapVersion, "to", semanticVersion)
+		if server.metricMap == nil {
+			e.logger.Debug("Detected PostgreSQL version", "server", server, "version", semanticVersion)
+		} else {
+			e.logger.Info("Semantic version changed", "server", server, "from", server.lastMapVersion, "to", semanticVersion)
+		}
 		server.mappingMtx.Lock()
 
 		// Get Default Metrics only for master database

@@ -35,7 +35,7 @@ func handleProbe(logger *slog.Logger, authHandler *config.Handler, baseConfig co
 		var authModule config.AuthModule
 		authModuleName := params.Get("auth_module")
 		if authModuleName == "" {
-			logger.Info("no auth_module specified, using default")
+			logger.Debug("no auth_module specified, using default")
 		} else {
 			var ok bool
 			authModule, ok = conf.AuthModules[authModuleName]
