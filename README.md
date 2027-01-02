@@ -67,13 +67,17 @@ scrape_configs:
 
 ## Configuration File
 
-The configuration file controls the behavior of the exporter. It can be set using the `--config.file` command line flag and defaults to `postgres_exporter.yml`. Set `--config.file=""` to run without a configuration file.
+The YAML file selected by `--config.file` supports only `auth_modules` for `/probe`.
+Pass [collector flags](#flags) on the command line or in the systemd service's `ExecStart=` command.
+
+The exporter resolves relative paths, including the default `postgres_exporter.yml`, from its working directory.
+Use an absolute path if the working directory may vary. Set `--config.file=""` to run without a configuration file.
 
 ### auth_modules
 This section defines preset authentication and connection parameters for use in the [multi-target endpoint](#multi-target-support). `auth_modules` is a map of modules with the key being the identifier which can be used in the `/probe` endpoint.
 Currently only the `userpass` type is supported.
 
-Example:
+For example, save the following as `/etc/postgres_exporter/postgres_exporter.yml`:
 ```yaml
 auth_modules:
   foo1: # Set this to any name you want
@@ -85,6 +89,15 @@ auth_modules:
       # options become key=value parameters of the DSN
       sslmode: disable
 ```
+
+Start the exporter with this file and enable both collectors:
+
+```sh
+./postgres_exporter --config.file=/etc/postgres_exporter/postgres_exporter.yml \
+  --collector.postmaster --collector.stat_checkpointer
+```
+
+To use the example credentials, request `/probe?target=server1:5432&auth_module=foo1`.
 
 ## Building and running
 
