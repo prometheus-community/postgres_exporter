@@ -161,7 +161,7 @@ The exporter's HTTP server is provided by [exporter-toolkit](https://github.com/
 | Flag | Purpose |
 |---|---|
 | `--web.telemetry-path` | Metrics path. Default `/metrics`. |
-| `--web.max-requests` | Maximum concurrent scrapes per endpoint, independently for the metrics path and `/probe`. Default `40`; excess requests receive HTTP 503. Set `0` for no limit. Reload and debug endpoints are not limited. |
+| `--web.max-requests` | Maximum concurrent requests per endpoint, independently for the metrics path, `/probe` and `/-/reload`. Default `40`; excess requests receive HTTP 503. Set `0` for no limit. Debug endpoints are not limited. |
 | `--web.disable-exporter-metrics` | Exclude Go, process, and `postgres_exporter_build_info` metrics. PostgreSQL scrape-status and config-reload metrics remain available. Default `false`. |
 | `--web.listen-address` | Address to serve on. Default `:9187`. Repeatable, to listen on several addresses (e.g. `--web.listen-address=:9187 --web.listen-address=[::1]:9187`). |
 | `--web.config.file` | Enables TLS and/or basic auth on the exporter's own HTTP server. File format: [web-configuration.md](https://github.com/prometheus/exporter-toolkit/blob/master/docs/web-configuration.md). See also [Secrets](secrets.md#exporter-http-endpoint). |

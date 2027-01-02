@@ -289,7 +289,7 @@ func (s *exporterServer) newMetricsHandler(b *bootstrap.Bootstrap) (http.Handler
 		return nil, fmt.Errorf("failed to create metrics handler: %w", err)
 	}
 
-	b.HandleFunc("/-/reload", handleReload(authHandler, *configFile))
+	b.Handle("/-/reload", b.MaxRequestsHandler(handleReload(authHandler, *configFile)))
 
 	reloadSignals := make(chan os.Signal, 1)
 	reloadDone := make(chan struct{})

@@ -1,0 +1,6 @@
+change_type: enhancement
+component: web
+note: "Apply `--web.max-requests` to `/-/reload`, with its own limit like `/metrics` and `/probe`"
+issues: [1529]
+subtext: |-
+  Excess concurrent reload requests now receive HTTP 503. Reloads triggered by `SIGHUP` are unaffected.
