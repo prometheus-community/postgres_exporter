@@ -1,0 +1,4 @@
+change_type: bug_fix
+component: collector
+note: 'stat_statements: sum the top-level and nested entries of a statement instead of reporting only one of them; without pg_read_all_stats, queryid="unknown" is now the total of the hidden statements. Affected counters step up once on upgrade'
+issues: [998, 1513]
